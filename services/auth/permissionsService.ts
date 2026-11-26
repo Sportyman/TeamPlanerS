@@ -1,35 +1,51 @@
-
-import { AccessLevel, Role, ClubMembership, ClubID } from '../../types';
+import { AccessLevel, Role, ClubMembership, ClubID, Club } from '../../types';
+import { AccessGrant } from '../../types/rbac';
+import { resolveEffectiveClubAccess, tierToLegacyAccessLevel } from './rbacService';
 
 /**
  * Calculates the effective access level for a user in a specific club.
- * Handles backward compatibility by mapping old Roles to AccessLevels.
+ * Combines 6-tier AccessGrants with legacy club memberships,
+ * without granting staff dashboard access to regular volunteers.
  */
 export const calculateEffectiveAccess = (
   userEmail: string,
   isSuperAdmin: boolean,
   memberships: ClubMembership[],
-  activeClubId: ClubID | null
+  activeClubId: ClubID | null,
+  accessGrants: AccessGrant[] = [],
+  clubs: Club[] = [],
+  isOwner = false
 ): AccessLevel => {
-  // Rule 1: Super Admin bypass
-  if (isSuperAdmin) return AccessLevel.SUPER_ADMIN;
+  if (isSuperAdmin || isOwner) return AccessLevel.SUPER_ADMIN;
+
+  if (accessGrants.length > 0 && activeClubId) {
+    const club = clubs.find((c) => c.id === activeClubId) || null;
+    const resolved = resolveEffectiveClubAccess({
+      userEmail,
+      isSuperAdmin: false,
+      isOwner: false,
+      memberships,
+      accessGrants,
+      club,
+      activeClubId,
+    });
+    const grantLevel = tierToLegacyAccessLevel(resolved.tier);
+    if (grantLevel >= AccessLevel.STAFF) return grantLevel;
+  }
 
   if (!activeClubId) return AccessLevel.NONE;
 
-  // Rule 2: Find membership for active club
-  const membership = memberships.find(m => m.clubId === activeClubId && m.status === 'ACTIVE');
+  const membership = memberships.find((m) => m.clubId === activeClubId && m.status === 'ACTIVE');
   if (!membership) return AccessLevel.NONE;
 
-  // Rule 3: Use explicit access level if present (v5.0.0+)
   if (membership.accessLevel !== undefined) {
     return membership.accessLevel;
   }
 
-  // Rule 4: Backward compatibility mapping
   switch (membership.role) {
     case Role.INSTRUCTOR:
-    case Role.VOLUNTEER:
       return AccessLevel.STAFF;
+    case Role.VOLUNTEER:
     case Role.MEMBER:
       return AccessLevel.MEMBER;
     default:
@@ -37,9 +53,6 @@ export const calculateEffectiveAccess = (
   }
 };
 
-/**
- * Checks if an access level is sufficient for a required level.
- */
 export const hasAccess = (current: AccessLevel, required: AccessLevel): boolean => {
   return current >= required;
 };

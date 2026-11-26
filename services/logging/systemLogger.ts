@@ -55,15 +55,17 @@ export const addLog = (
   });
   if (systemLogs.length > MAX_LOG_ENTRIES) systemLogs.shift();
 
-  const color = type === 'ERROR'
-    ? 'color: #ef4444'
-    : type === 'WARN'
-    ? 'color: #f59e0b'
-    : type === 'WA'
-    ? 'color: #10b981'
-    : 'color: #33b5e5';
-  const consoleText = safeMeta ? `${safeMsg} | ${safeMeta}` : safeMsg;
-  console.log(`%c[${type}] ${new Date().toLocaleTimeString()}: ${consoleText}`, color);
+  if (!import.meta.env.PROD) {
+    const color = type === 'ERROR'
+      ? 'color: #ef4444'
+      : type === 'WARN'
+      ? 'color: #f59e0b'
+      : type === 'WA'
+      ? 'color: #10b981'
+      : 'color: #33b5e5';
+    const consoleText = safeMeta ? `${safeMsg} | ${safeMeta}` : safeMsg;
+    console.log(`%c[${type}] ${new Date().toLocaleTimeString()}: ${consoleText}`, color);
+  }
   notifyListeners();
 };
 

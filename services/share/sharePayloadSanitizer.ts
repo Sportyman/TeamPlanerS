@@ -21,6 +21,8 @@ export interface PublicSharePayload {
   note: string;
   labels: Record<string, string>;
   teams: PublicShareTeam[];
+  sanitizedForPublic?: boolean;
+  expiresAt?: string;
 }
 
 const VALID_ROLES = new Set<string>(Object.values(Role));
@@ -31,17 +33,27 @@ const safeText = (value: unknown, maxLen: number): string => {
   return value.replace(/[\u0000-\u001F\u007F]/g, '').trim().slice(0, maxLen);
 };
 
-export const buildPublicShareEncodedPayload = (params: {
+export const maskPublicMemberName = (rawName: string): string => {
+  const clean = safeText(rawName, 80);
+  if (!clean) return 'משתתף';
+  const parts = clean.split(/\s+/).filter(Boolean);
+  if (parts.length <= 1) return parts[0];
+  return `${parts[0]} ${parts[parts.length - 1].charAt(0)}.`;
+};
+
+export const buildPublicSharePayloadObject = (params: {
   teams: Team[];
   club?: Club | null;
   upcoming?: UpcomingSessionInfo | null;
   boatLabels: Record<string, string>;
-}): string => {
+  maskNames?: boolean;
+  expiresAt?: string;
+}): PublicSharePayload => {
   const cleanTeams: PublicShareTeam[] = params.teams.map((t, idx) => ({
     id: safeText(t.id, 40) || `team-${idx + 1}`,
     boatType: safeText(t.boatType, 60) || 'UNKNOWN',
     members: (t.members || []).map((m: Person) => ({
-      name: safeText(m.name, 80) || 'משתתף',
+      name: params.maskNames ? maskPublicMemberName(m.name) : safeText(m.name, 80) || 'משתתף',
       role: VALID_ROLES.has(m.role) ? m.role : Role.MEMBER,
       gender: VALID_GENDERS.has(m.gender) ? m.gender : Gender.MALE,
     })),
@@ -58,7 +70,7 @@ export const buildPublicShareEncodedPayload = (params: {
     ? (params.upcoming.endTime ? `${params.upcoming.startTime}–${params.upcoming.endTime}` : params.upcoming.startTime)
     : '';
 
-  const payload: PublicSharePayload = {
+  return {
     clubName: safeText(params.club?.label, 80),
     date: params.upcoming
       ? safeText(`${params.upcoming.dayName}, ${params.upcoming.displayDate}`, 60)
@@ -68,19 +80,31 @@ export const buildPublicShareEncodedPayload = (params: {
     note: safeText(params.upcoming?.note, 180),
     labels: cleanLabels,
     teams: cleanTeams,
+    sanitizedForPublic: Boolean(params.maskNames),
+    ...(params.expiresAt ? { expiresAt: params.expiresAt } : {}),
   };
+};
 
-  const jsonString = JSON.stringify(payload);
-  return btoa(unescape(encodeURIComponent(jsonString)));
+export const buildPublicShareEncodedPayload = (params: {
+  teams: Team[];
+  club?: Club | null;
+  upcoming?: UpcomingSessionInfo | null;
+  boatLabels: Record<string, string>;
+}): string => {
+  const payload = buildPublicSharePayloadObject({ ...params, maskNames: true });
+  return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
 };
 
 export const parsePublicShareEncodedPayload = (encoded: string): PublicSharePayload => {
   const jsonString = decodeURIComponent(escape(atob(encoded)));
   const raw = JSON.parse(jsonString);
+  return sanitizeParsedSharePayload(raw);
+};
+
+export const sanitizeParsedSharePayload = (raw: any): PublicSharePayload => {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.teams)) {
     throw new Error('Invalid share payload');
   }
-
   const safeLabels: Record<string, string> = { ...BoatTypeLabel };
   if (raw.labels && typeof raw.labels === 'object') {
     Object.entries(raw.labels).forEach(([k, v]) => {
@@ -89,7 +113,6 @@ export const parsePublicShareEncodedPayload = (encoded: string): PublicSharePayl
       if (key && val) safeLabels[key] = val;
     });
   }
-
   const safeTeams: PublicShareTeam[] = raw.teams.slice(0, 60).map((t: any, idx: number) => ({
     id: safeText(t?.id, 40) || `team-${idx + 1}`,
     boatType: safeText(t?.boatType, 60) || 'UNKNOWN',
@@ -101,7 +124,6 @@ export const parsePublicShareEncodedPayload = (encoded: string): PublicSharePayl
         }))
       : [],
   }));
-
   return {
     clubName: safeText(raw.clubName, 80),
     date: safeText(raw.date, 60) || new Date().toLocaleDateString('he-IL'),
@@ -110,5 +132,7 @@ export const parsePublicShareEncodedPayload = (encoded: string): PublicSharePayl
     note: safeText(raw.note, 180),
     labels: safeLabels,
     teams: safeTeams,
+    sanitizedForPublic: Boolean(raw.sanitizedForPublic),
+    expiresAt: typeof raw.expiresAt === 'string' ? raw.expiresAt : undefined,
   };
 };

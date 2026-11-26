@@ -8,7 +8,7 @@ import { Waves, Ship, Settings, Anchor, User, Loader2, LogOut, Clock, ShieldAler
 
 export const LandingPage: React.FC = () => {
   const navigate = useNavigate();
-  const { setActiveClub, clubs, user, userProfile, memberships, authInitialized, logout } = useAppStore();
+  const { setActiveClub, clubs, user, userProfile, memberships, accessGrants, authInitialized, logout } = useAppStore();
   const [authError, setAuthError] = useState<string | null>(null);
 
   const handleClubSelect = (clubId: ClubID) => {
@@ -16,7 +16,7 @@ export const LandingPage: React.FC = () => {
     setActiveClub(clubId);
 
     if (user) {
-        const level = calculateEffectiveAccess(user.email, Boolean(user.isAdmin), memberships, clubId);
+        const level = calculateEffectiveAccess(user.email, Boolean(user.isAdmin), memberships, clubId, accessGrants, clubs, Boolean(user.isOwner));
         if (hasAccess(level, AccessLevel.STAFF)) {
             navigate('/app');
             return;
@@ -76,7 +76,7 @@ export const LandingPage: React.FC = () => {
             )}
 
             <div className="bg-white/40 backdrop-blur-md p-6 md:p-10 rounded-[2.5rem] border border-white/50 shadow-xl max-w-2xl mx-auto w-full">
-                {user && (memberships.length > 0 || user.isAdmin) ? (
+                {user && (memberships.length > 0 || accessGrants.length > 0 || user.isAdmin) ? (
                     <div className="space-y-6">
                         <div className="grid gap-4">
                             {user.isAdmin && clubs.map(club => (
@@ -88,24 +88,28 @@ export const LandingPage: React.FC = () => {
                                     <button onClick={() => handleClubSelect(club.id)} className="bg-slate-800 hover:bg-slate-900 text-white px-5 py-2.5 rounded-2xl text-sm font-black transition-all">כניסה</button>
                                 </div>
                             ))}
-                            {!user.isAdmin && memberships.map(m => {
-                                const club = clubs.find(c => c.id === m.clubId);
-                                const isActive = m.status === MembershipStatus.ACTIVE;
-                                const canManage = hasAccess(calculateEffectiveAccess(user.email, false, memberships, m.clubId), AccessLevel.STAFF);
+                            {!user.isAdmin && clubs.filter((club) => {
+                              const hasMs = memberships.some((m) => m.clubId === club.id);
+                              const grantLevel = calculateEffectiveAccess(user.email, false, memberships, club.id, accessGrants, clubs, false);
+                              return hasMs || hasAccess(grantLevel, AccessLevel.STAFF);
+                            }).map((club) => {
+                                const m = memberships.find((ms) => ms.clubId === club.id);
+                                const isActive = !m || m.status === MembershipStatus.ACTIVE;
+                                const canManage = hasAccess(calculateEffectiveAccess(user.email, false, memberships, club.id, accessGrants, clubs, false), AccessLevel.STAFF);
                                 return (
-                                    <div key={m.clubId} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between group transition-all">
+                                    <div key={club.id} className="bg-white p-5 rounded-3xl border border-slate-100 shadow-sm flex items-center justify-between group transition-all">
                                         <div className="flex items-center gap-4">
                                             <div className="w-12 h-12 bg-slate-50 text-slate-400 rounded-xl flex items-center justify-center"><Waves size={24} /></div>
                                             <div>
-                                                <h3 className="font-bold text-slate-800">{club?.label}</h3>
+                                                <h3 className="font-bold text-slate-800">{club.label}</h3>
                                                 <div className="flex gap-2 items-center mt-1">
-                                                    <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full font-bold text-slate-500">{getRoleLabel(m.role, userProfile?.gender || 'MALE' as any)}</span>
+                                                    <span className="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full font-bold text-slate-500">{m ? getRoleLabel(m.role, userProfile?.gender || 'MALE' as any) : 'הרשאת צוות'}</span>
                                                     {!isActive && <span className="text-[10px] text-amber-500 font-bold flex items-center gap-1"><Clock size={10} /> ממתין לאישור מנהל</span>}
                                                 </div>
                                             </div>
                                         </div>
                                         {isActive && canManage && (
-                                            <button onClick={() => handleClubSelect(m.clubId)} className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-2xl text-sm font-black transition-all shadow-lg shadow-brand-100">ניהול</button>
+                                            <button onClick={() => handleClubSelect(club.id)} className="bg-brand-600 hover:bg-brand-700 text-white px-5 py-2.5 rounded-2xl text-sm font-black transition-all shadow-lg shadow-brand-100">ניהול</button>
                                         )}
                                         {!isActive && <div className="text-[10px] text-slate-400 italic font-medium px-4">בטיפול</div>}
                                     </div>

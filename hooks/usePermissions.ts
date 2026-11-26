@@ -1,31 +1,82 @@
-
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useAppStore } from '../store';
-import { calculateEffectiveAccess, hasAccess } from '../services/auth/permissionsService';
+import { hasAccess, calculateEffectiveAccess } from '../services/auth/permissionsService';
+import { resolveEffectiveClubAccess, tierToLegacyAccessLevel } from '../services/auth/rbacService';
 import { AccessLevel } from '../types';
+import { ManagementTier, PermissionKey } from '../types/rbac';
 
 export const usePermissions = () => {
-  const { user, memberships, activeClub } = useAppStore();
+  const { user, memberships, accessGrants, clubs, protectedAdmins, activeClub } = useAppStore();
+
+  const resolved = useMemo(() => {
+    if (!user) {
+      return {
+        tier: ManagementTier.PARTICIPANT,
+        permissions: new Set<PermissionKey>(),
+        activeGrants: [],
+        activeTemporaryGrants: [],
+      };
+    }
+    const email = user.email?.toLowerCase().trim() || '';
+    const isOwner = Boolean(
+      user.isOwner ||
+      email === 'shay4383@gmail.com' ||
+      protectedAdmins.some((a) => a.toLowerCase().trim() === email)
+    );
+    const activeClubObj = activeClub ? clubs.find((c) => c.id === activeClub) || null : null;
+
+    return resolveEffectiveClubAccess({
+      userEmail: email,
+      isSuperAdmin: Boolean(user.isAdmin),
+      isOwner,
+      memberships,
+      accessGrants,
+      club: activeClubObj,
+      activeClubId: activeClub,
+    });
+  }, [user, memberships, accessGrants, clubs, protectedAdmins, activeClub]);
 
   const effectiveLevel = useMemo(() => {
     if (!user) return AccessLevel.NONE;
-    return calculateEffectiveAccess(
+    const fromTier = tierToLegacyAccessLevel(resolved.tier);
+    const legacy = calculateEffectiveAccess(
       user.email,
-      !!user.isAdmin,
+      Boolean(user.isAdmin),
       memberships,
-      activeClub
+      activeClub,
+      accessGrants,
+      clubs,
+      Boolean(user.isOwner)
     );
-  }, [user, memberships, activeClub]);
+    return Math.max(fromTier, legacy) as AccessLevel;
+  }, [user, resolved.tier, memberships, activeClub, accessGrants, clubs]);
+
+  const hasPermission = useCallback(
+    (key: PermissionKey): boolean => {
+      if (resolved.tier >= ManagementTier.GLOBAL_ADMIN) return true;
+      return resolved.permissions.has(key);
+    },
+    [resolved]
+  );
 
   return {
     level: effectiveLevel,
-    isSuperAdmin: effectiveLevel === AccessLevel.SUPER_ADMIN,
-    isClubAdmin: hasAccess(effectiveLevel, AccessLevel.CLUB_ADMIN),
-    isStaff: hasAccess(effectiveLevel, AccessLevel.STAFF),
+    tier: resolved.tier,
+    permissions: resolved.permissions,
+    activeGrants: resolved.activeGrants,
+    activeTemporaryGrants: resolved.activeTemporaryGrants,
+    hasPermission,
+    isOwner: resolved.tier === ManagementTier.APP_OWNER,
+    isSuperAdmin: effectiveLevel === AccessLevel.SUPER_ADMIN || resolved.tier >= ManagementTier.GLOBAL_ADMIN,
+    isClubAdmin: hasAccess(effectiveLevel, AccessLevel.CLUB_ADMIN) || resolved.tier >= ManagementTier.CLUB_COORDINATOR,
+    isStaff: hasAccess(effectiveLevel, AccessLevel.STAFF) || resolved.tier >= ManagementTier.INSTRUCTOR,
     isMember: hasAccess(effectiveLevel, AccessLevel.MEMBER),
-    canManageInventory: hasAccess(effectiveLevel, AccessLevel.CLUB_ADMIN),
-    canManagePeople: hasAccess(effectiveLevel, AccessLevel.CLUB_ADMIN),
-    canEditPairings: hasAccess(effectiveLevel, AccessLevel.STAFF),
-    canAccessDashboard: hasAccess(effectiveLevel, AccessLevel.STAFF),
+    canManageInventory: hasPermission('manage_equipment') || hasAccess(effectiveLevel, AccessLevel.CLUB_ADMIN),
+    canManagePeople: hasPermission('manage_people') || hasAccess(effectiveLevel, AccessLevel.CLUB_ADMIN),
+    canEditPairings: hasPermission('edit_pairings') || hasAccess(effectiveLevel, AccessLevel.STAFF),
+    canAccessDashboard: hasPermission('view_club_board') || hasAccess(effectiveLevel, AccessLevel.STAFF),
+    canViewMedical: hasPermission('view_medical'),
+    canViewPhones: hasPermission('view_phones'),
+    canDelegatePermissions: hasPermission('delegate_permissions'),
   };
 };

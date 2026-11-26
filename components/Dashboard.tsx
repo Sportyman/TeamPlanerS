@@ -11,7 +11,7 @@ import { MembershipRequests } from './dashboard/MembershipRequests';
 import { ClubScheduleView } from './dashboard/ClubScheduleView';
 import { ClubWeatherSettingsView } from './dashboard/ClubWeatherSettingsView';
 import { WhatsAppDashboardView } from './whatsapp/WhatsAppDashboardView';
-import { approveMembership, saveUserProfile } from '../services/profileService';
+import { approveMembership } from '../services/profileService';
 import { getDefaultBoatDefs, saveClubBoatDefinitions } from '../services/clubEquipmentService';
 import { formatScheduleSummary } from '../services/scheduleService';
 import { formatWindUnitLabel, getDefaultWeatherConfig } from '../services/weather/weatherDefaults';
@@ -39,9 +39,7 @@ export const Dashboard: React.FC = () => {
 
   const handleApprove = async (m: any) => {
       try {
-          let accessLevel = AccessLevel.MEMBER;
-          if (m.role === Role.INSTRUCTOR) accessLevel = AccessLevel.CLUB_ADMIN;
-          else if (m.role === Role.VOLUNTEER) accessLevel = AccessLevel.STAFF;
+          const accessLevel = m.role === Role.INSTRUCTOR ? AccessLevel.STAFF : AccessLevel.MEMBER;
 
           await approveMembership(m.id, {
             role: m.role,
@@ -51,15 +49,8 @@ export const Dashboard: React.FC = () => {
             ...(typeof m.isSkipper === 'boolean' ? { isSkipper: m.isSkipper } : {}),
             ...(typeof m.medicalNotes === 'string' ? { notes: m.medicalNotes } : {}),
           } as any);
-          if (m.profile) {
-            await saveUserProfile({
-              ...m.profile,
-              isSkipper: Boolean(m.isSkipper),
-              medicalNotes: typeof m.medicalNotes === 'string' ? m.medicalNotes : m.profile.medicalNotes,
-            });
-          }
 
-          addNotification(`אושר חבר חדש: ${m.profile?.firstName || m.displayName || m.uid}`, 'SUCCESS', { to: '/app/manage?view=PEOPLE', label: 'למשתתפים' });
+          addNotification(`אושר חבר חדש: ${m.profile?.firstName || m.firstName || m.displayName || m.uid}`, 'SUCCESS', { to: '/app/manage?view=PEOPLE', label: 'למשתתפים' });
           navigate('/app/manage');
       } catch (err) {
           addNotification('שגיאה בתהליך האישור.', 'WARN');

@@ -1,18 +1,34 @@
 import { doc, getDoc } from 'firebase/firestore';
-import { db } from '../firebase';
+import { auth, db } from '../firebase';
 import { Gender, Person, Role, UserProfile } from '../types';
 import { isLegacyMockId } from './auth/superAdminService';
-
 import { normalizePhone } from './whatsapp/contactFormatting';
 
 const profileMemCache = new Map<string, UserProfile | null>();
 
-export const hydratePeopleFromMemberships = async (memberships: any[]): Promise<Person[]> => {
+export const clearProfileMemCache = () => {
+  profileMemCache.clear();
+};
+
+export interface HydratePeopleOptions {
+  includeSensitive?: boolean;
+  isSuperAdmin?: boolean;
+}
+
+export const hydratePeopleFromMemberships = async (
+  memberships: any[],
+  options: HydratePeopleOptions = {}
+): Promise<Person[]> => {
+  const { includeSensitive = false, isSuperAdmin = false } = options;
+  const currentUid = auth.currentUser?.uid;
   const realMemberships = memberships.filter((ms: any) => !isLegacyMockId(String(ms.uid || '')));
+
   return Promise.all(
     realMemberships.map(async (ms: any) => {
       const uid = String(ms.uid || '');
-      const skipProfileLookup = !uid || uid.startsWith('wa_') || uid.startsWith('guest_') || uid.includes('@');
+      const canReadOwnOrAdminProfile = Boolean(uid && (isSuperAdmin || uid === currentUid));
+      const skipProfileLookup = !canReadOwnOrAdminProfile || uid.startsWith('wa_') || uid.startsWith('guest_') || uid.includes('@');
+
       let profile: UserProfile | null = skipProfileLookup ? null : (profileMemCache.get(uid) ?? null);
       if (!skipProfileLookup && !profileMemCache.has(uid)) {
         try {
@@ -23,12 +39,16 @@ export const hydratePeopleFromMemberships = async (memberships: any[]): Promise<
           profile = null;
         }
       }
+
       const fallbackName = ms.displayName || (ms.firstName ? `${ms.firstName} ${ms.lastName || ''}`.trim() : '');
       const name = profile
         ? `${profile.firstName} ${profile.lastName}`.trim()
         : fallbackName || (uid.includes('@') ? uid : 'משתמש ללא פרופיל');
-      const rawPhone = String(profile?.primaryPhone || ms.phone || '').trim();
+
+      const rawPhone = includeSensitive ? String(profile?.primaryPhone || ms.phone || '').trim() : '';
       const phone = rawPhone ? (normalizePhone(rawPhone) || rawPhone) : '';
+      const medicalNotes = includeSensitive ? (profile?.medicalNotes || ms.medicalNotes || ms.notes || '') : '';
+
       return {
         id: uid,
         clubId: ms.clubId,
@@ -44,7 +64,7 @@ export const hydratePeopleFromMemberships = async (memberships: any[]): Promise<
         activityHistory: Array.isArray(ms.activityHistory) ? ms.activityHistory : [],
         dismissedRoleStreak: ms.dismissedRoleStreak || undefined,
         phone,
-        notes: profile?.medicalNotes || ms.notes || '',
+        notes: medicalNotes,
         tags: Array.isArray(ms.tags) ? ms.tags : [],
         photoURL: profile?.photoURL || ms.photoURL || undefined,
         preferredBoatType: ms.preferredBoatType || undefined,

@@ -1,6 +1,8 @@
 import { APP_VERSION as CONFIG_APP_VERSION } from './config/version';
 import { ClubWeatherConfig } from './types/weather';
 export type { WindUnit, SeaAlertAction, ClubWeatherConfig } from './types/weather';
+export { ManagementTier } from './types/rbac';
+export type { PermissionKey, ScopeType, AccessScope, AccessGrant, OrgRegion, OrgDomain, EffectiveAccessResult } from './types/rbac';
 export enum Role {
   INSTRUCTOR = 'INSTRUCTOR',
   VOLUNTEER = 'VOLUNTEER',
@@ -71,6 +73,15 @@ export interface ClubMembership {
   joinedClubDate: string;
   rank: number;
   clubSpecificNotes?: string;
+  medicalNotes?: string;
+  phone?: string;
+  photoURL?: string;
+  contactEmail?: string;
+  displayName?: string;
+  firstName?: string;
+  lastName?: string;
+  gender?: Gender;
+  isSkipper?: boolean;
 }
 
 export interface ClubInvite {
@@ -81,6 +92,8 @@ export interface ClubInvite {
   autoApprove: boolean;
   token: string;
   usageCount: number;
+  maxUses?: number;
+  expiresAt?: string;
   createdAt: string;
   createdBy: string;
   isActive: boolean;
@@ -180,6 +193,8 @@ export interface SessionOverride {
 export interface Club {
   id: ClubID;
   label: string;
+  regionId?: string;
+  domainId?: string;
   defaultSchedule?: ClubSchedule;
   sessionOverride?: SessionOverride | null;
   weatherConfig?: ClubWeatherConfig;

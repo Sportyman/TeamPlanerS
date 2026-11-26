@@ -19,6 +19,7 @@ import { MainLayout } from './components/layout/MainLayout';
 import { LoadingScreen } from './components/layout/LoadingScreen';
 import { AccessLevel } from './types';
 import { fetchGlobalConfig, addLog, subscribeToClubData } from './services/syncService';
+import { clearProfileMemCache } from './services/membershipHydration';
 import { installGlobalErrorListeners } from './services/logging/systemLogger';
 import { APP_VERSION } from './config/version';
 import { subscribeToClubBoatDefinitions } from './services/clubEquipmentService';
@@ -75,34 +76,38 @@ const App: React.FC = () => {
                 user: null,
                 userProfile: null,
                 memberships: [],
+                accessGrants: [],
                 people: [],
                 invites: [],
                 superAdmins: [],
                 protectedAdmins: [],
                 permissions: [],
+                snapshots: {},
                 authError: 'יש להתחבר באמצעות חשבון Google מאומת.',
                 isLoadingResources: false,
               });
+              clearProfileMemCache();
               setAuthInitialized(true);
               return;
             }
-            await fetchGlobalConfig();
+            await fetchGlobalConfig(true);
             const state = useAppStore.getState();
             const email = firebaseUser.email.toLowerCase().trim();
-            const isSuperAdmin = state.superAdmins.some(a => a.toLowerCase() === email) || 
-                               state.protectedAdmins.some(a => a.toLowerCase() === email);
+            const isOwner = email === 'shay4383@gmail.com' || state.protectedAdmins.some(a => a.toLowerCase() === email);
+            const isSuperAdmin = isOwner || state.superAdmins.some(a => a.toLowerCase() === email);
             
             useAppStore.setState({ 
-                user: { uid: firebaseUser.uid, email, isAdmin: isSuperAdmin, photoURL: firebaseUser.photoURL || undefined },
+                user: { uid: firebaseUser.uid, email, isAdmin: isSuperAdmin, isOwner, photoURL: firebaseUser.photoURL || undefined },
                 isLoadingResources: true
             });
             addLog(`Auth signed in (${firebaseUser.email})`, 'INFO', { isSuperAdmin });
             await loadUserResources(firebaseUser.uid);
         } else {
             addLog('Auth state signed out', 'INFO');
+            clearProfileMemCache();
             useAppStore.setState({
-              user: null, userProfile: null, memberships: [], people: [], invites: [],
-              superAdmins: [], protectedAdmins: [], permissions: [], isLoadingResources: false,
+              user: null, userProfile: null, memberships: [], accessGrants: [], people: [], invites: [],
+              superAdmins: [], protectedAdmins: [], permissions: [], snapshots: {}, isLoadingResources: false,
             });
         }
         setAuthInitialized(true);
@@ -121,6 +126,7 @@ const App: React.FC = () => {
         <Route path="/" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
         <Route path="/join/:token" element={<InviteLanding />} />
+        <Route path="/share/:shareId" element={<PublicPairingView />} />
         <Route path="/share" element={<PublicPairingView />} />
         <Route path="/registration-status" element={<AuthGuard requireProfile={false} requiredLevel={AccessLevel.NONE}><RegistrationStatus /></AuthGuard>} />
         <Route path="/profile-setup" element={<AuthGuard requireProfile={false} requiredLevel={AccessLevel.NONE}><ProfileSetup /></AuthGuard>} />

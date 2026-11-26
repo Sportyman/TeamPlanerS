@@ -1,9 +1,9 @@
-
 import React, { useState, useEffect } from 'react';
 import { db } from '../../firebase';
-import { collection, query, where, getDocs, doc, getDoc, onSnapshot, orderBy, limit } from 'firebase/firestore';
+import { collection, query, where, doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { Role, Gender, MembershipStatus, ClubID, getRoleLabel } from '../../types';
-import { Clock, CheckCircle, ArrowRight, UserCircle, Loader2, AlertCircle, Eye, User } from 'lucide-react';
+import { usePermissions } from '../../hooks/usePermissions';
+import { Clock, CheckCircle, ArrowRight, UserCircle, Loader2, Eye } from 'lucide-react';
 import { RequestReviewModal } from './RequestReviewModal';
 
 interface MembershipRequestsProps {
@@ -13,6 +13,7 @@ interface MembershipRequestsProps {
 }
 
 export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, onApprove, onBack }) => {
+    const { isSuperAdmin } = usePermissions();
     const [requests, setRequests] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [reviewingRequest, setReviewingRequest] = useState<any | null>(null);
@@ -20,20 +21,38 @@ export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, 
     useEffect(() => {
         setLoading(true);
         const q = query(
-            collection(db, 'memberships'), 
+            collection(db, 'memberships'),
             where('clubId', '==', clubId),
             where('status', '==', MembershipStatus.PENDING)
         );
-        
+
         const unsubscribe = onSnapshot(q, async (snap) => {
             const rawMembers = snap.docs.map(d => ({ id: d.id, ...d.data() }));
             const populated = await Promise.all(rawMembers.map(async (m: any) => {
-                if (!m.uid) return m;
-                try {
-                    const profileSnap = await getDoc(doc(db, 'profiles', m.uid));
-                    if (profileSnap.exists()) return { ...m, profile: profileSnap.data() };
-                } catch (e) {
-                    console.error("Profile fetch error in Requests:", e);
+                const hasEmbeddedProfile = Boolean(m.firstName || m.displayName);
+                if (hasEmbeddedProfile) {
+                    return {
+                        ...m,
+                        profile: {
+                            uid: m.uid,
+                            firstName: m.firstName || String(m.displayName || '').split(' ')[0] || '',
+                            lastName: m.lastName || String(m.displayName || '').split(' ').slice(1).join(' ') || '',
+                            primaryPhone: m.phone || '',
+                            contactEmail: m.contactEmail || '',
+                            photoURL: m.photoURL || '',
+                            gender: m.gender || Gender.MALE,
+                            isSkipper: Boolean(m.isSkipper),
+                            medicalNotes: m.medicalNotes || m.notes || '',
+                        },
+                    };
+                }
+                if (m.uid && isSuperAdmin) {
+                    try {
+                        const profileSnap = await getDoc(doc(db, 'profiles', m.uid));
+                        if (profileSnap.exists()) return { ...m, profile: profileSnap.data() };
+                    } catch {
+                        // Ignore cross-user profile lookup failure
+                    }
                 }
                 return m;
             }));
@@ -42,14 +61,14 @@ export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, 
         });
 
         return () => unsubscribe();
-    }, [clubId]);
+    }, [clubId, isSuperAdmin]);
 
     return (
         <div className="max-w-4xl mx-auto py-6 space-y-6">
             <button onClick={onBack} className="flex items-center gap-2 text-slate-500 hover:text-brand-600 mb-6 font-medium transition-colors">
                 <ArrowRight size={20} /> חזרה לניהול
             </button>
-            
+
             <div className="bg-white p-8 rounded-[2rem] shadow-sm border border-slate-200">
                 <div className="flex items-center justify-between mb-8">
                     <div className="flex items-center gap-3">
@@ -69,9 +88,9 @@ export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {requests.map((m, i) => {
                             const p = m.profile;
-                            const hasProfile = !!p;
-                            const displayName = hasProfile ? `${p.firstName} ${p.lastName}` : (m.uid?.includes('@') ? m.uid : 'ממתין לפרטים...');
-                            
+                            const hasProfile = Boolean(p || m.displayName || m.firstName);
+                            const displayName = p ? `${p.firstName} ${p.lastName}`.trim() : (m.displayName || (m.uid?.includes('@') ? m.uid : 'ממתין לפרטים...'));
+
                             return (
                                 <div key={m.id || i} className="p-6 bg-white rounded-3xl border border-slate-200 flex flex-col justify-between gap-6 hover:shadow-lg transition-all shadow-sm">
                                     <div className="flex items-start gap-4 flex-row-reverse">
@@ -88,8 +107,8 @@ export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, 
                                             </div>
                                         </div>
                                     </div>
-                                    <button 
-                                        onClick={() => setReviewingRequest(m)} 
+                                    <button
+                                        onClick={() => setReviewingRequest(m)}
                                         disabled={!hasProfile}
                                         className="w-full bg-slate-900 hover:bg-black text-white py-4 rounded-2xl font-black text-lg flex items-center justify-center gap-3 transition-all active:scale-95 disabled:opacity-50"
                                     >
@@ -103,9 +122,9 @@ export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, 
             </div>
 
             {reviewingRequest && (
-                <RequestReviewModal 
-                    request={reviewingRequest} 
-                    onClose={() => setReviewingRequest(null)} 
+                <RequestReviewModal
+                    request={reviewingRequest}
+                    onClose={() => setReviewingRequest(null)}
                     onApprove={(data) => {
                         onApprove({ ...reviewingRequest, ...data });
                         setReviewingRequest(null);

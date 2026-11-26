@@ -5,7 +5,8 @@ import { Team, Role, getRoleLabel, BoatType, TEAM_COLORS, Person } from '../type
 import { GripVertical, AlertTriangle, ArrowRightLeft, Check, Printer, Share2, Link as LinkIcon, Eye, Send, RotateCcw, RotateCw, Star, Shuffle, X, Plus, Trash2, Search, UserPlus, Lock, ShieldCheck, Heart, UserX, Shield, ShipWheel } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { computeNextClubSession } from '../services/scheduleService';
-import { buildPublicShareEncodedPayload } from '../services/share/sharePayloadSanitizer';
+import { usePairingShare } from '../hooks/usePairingShare';
+import { usePermissions } from '../hooks/usePermissions';
 
 // Pairing Board Component
 export const PairingBoard: React.FC = () => {
@@ -27,8 +28,10 @@ export const PairingBoard: React.FC = () => {
     assignMemberToTeam,
     removeMemberFromTeam,
     clubSettings,
-    clubs
+    clubs,
+    addNotification,
   } = useAppStore();
+  const { canViewMedical } = usePermissions();
   
   const [showShareMenu, setShowShareMenu] = useState(false);
   const [swapSource, setSwapSource] = useState<{ teamId: string, index: number } | null>(null);
@@ -43,12 +46,10 @@ export const PairingBoard: React.FC = () => {
   const [deletingItems, setDeletingItems] = useState<Set<string>>(new Set());
 
   // Fallback for null activeClub
-  if (!activeClub) return null;
-
-  const session = sessions[activeClub];
-  const history = histories[activeClub];
-  const future = futures[activeClub];
-  const settings = clubSettings[activeClub] || { boatDefinitions: [] };
+  const session = activeClub ? sessions[activeClub] : undefined;
+  const history = activeClub ? histories[activeClub] : undefined;
+  const future = activeClub ? futures[activeClub] : undefined;
+  const settings = (activeClub ? clubSettings[activeClub] : undefined) || { boatDefinitions: [] };
   const boatDefinitions = settings.boatDefinitions;
 
   // Helper map for labels
@@ -56,6 +57,16 @@ export const PairingBoard: React.FC = () => {
   boatDefinitions.forEach(def => {
       boatLabels[def.id] = def.label;
   });
+
+  const { createShareUrl } = usePairingShare({
+    activeClub,
+    teams: session?.teams || [],
+    clubs,
+    boatLabels,
+    onNotify: addNotification,
+  });
+
+  if (!activeClub) return null;
 
   if (!session) return <div>טוען נתונים...</div>;
 
@@ -142,40 +153,27 @@ export const PairingBoard: React.FC = () => {
       handleDeleteWithAnim(personId, () => removeMemberFromTeam(teamId, personId));
   };
 
-  const generateShareData = () => {
-    const activeClubObj = clubs.find((c) => c.id === activeClub);
-    const upcoming = computeNextClubSession(activeClubObj);
-    const encoded = buildPublicShareEncodedPayload({
-      teams: session.teams,
-      club: activeClubObj,
-      upcoming,
-      boatLabels,
-    });
-    const origin = window.location.origin;
-    return `${origin}${window.location.pathname}#/share?data=${encoded}`;
-  };
-
-  const handleOpenPublicView = () => {
-    const url = generateShareData();
-    window.open(url, '_blank');
+  const handleOpenPublicView = async () => {
+    const url = await createShareUrl();
+    if (url) window.open(url, '_blank');
   };
 
   const handleMainShareClick = async () => {
-    const url = generateShareData();
+    const url = await createShareUrl();
+    if (!url) return;
     const shareData = {
       title: 'שיבוצי אימון',
       text: `היי! הנה שיבוצי האימון לתאריך ${new Date().toLocaleDateString('he-IL')}:`,
-      url: url
+      url,
     };
 
     if (navigator.share) {
       try {
         await navigator.share(shareData);
-        return; 
+        return;
       } catch (err) {
-        console.log('User closed share sheet or error:', err);
         if ((err as Error).name !== 'AbortError') {
-             setShowShareMenu(true);
+          setShowShareMenu(true);
         }
       }
     } else {
@@ -183,24 +181,27 @@ export const PairingBoard: React.FC = () => {
     }
   };
 
-  const handleShareWhatsApp = () => {
-    const url = generateShareData();
+  const handleShareWhatsApp = async () => {
+    const url = await createShareUrl();
+    if (!url) return;
     const text = `היי! הנה שיבוצי האימון להיום: \n${url}`;
     window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
     setShowShareMenu(false);
   };
 
-  const handleShareTelegram = () => {
-    const url = generateShareData();
+  const handleShareTelegram = async () => {
+    const url = await createShareUrl();
+    if (!url) return;
     const text = `היי! הנה שיבוצי האימון להיום:`;
-    window.open(`https://t.me/share/url?url=${encodeURIComponent(text)}`, '_blank');
+    window.open(`https://t.me/share/url?url=${encodeURIComponent(url)}&text=${encodeURIComponent(text)}`, '_blank');
     setShowShareMenu(false);
   };
 
-  const handleCopyLink = () => {
-    const url = generateShareData();
+  const handleCopyLink = async () => {
+    const url = await createShareUrl();
+    if (!url) return;
     navigator.clipboard.writeText(url).then(() => {
-      alert('הקישור הועתק ללוח!');
+      addNotification('קישור השיתוף הועתק (בתוקף ל-24 שעות)!', 'SUCCESS');
       setShowShareMenu(false);
     });
   };
@@ -728,7 +729,7 @@ export const PairingBoard: React.FC = () => {
                                             </div>
                                         )}
 
-                                        {member.notes && (
+                                        {canViewMedical && member.notes && (
                                         <div className="text-xs text-red-600 truncate mt-1 max-w-[140px]" title={member.notes}>
                                             {member.notes}
                                         </div>

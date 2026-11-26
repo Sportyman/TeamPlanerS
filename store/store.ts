@@ -31,42 +31,46 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'etgarim-storage',
-      version: 50.0,
+      version: 51.0,
       migrate: (persistedState: unknown, version: number) => {
-        const state = persistedState as Partial<AppState> | null;
-        if (state && version < 48 && state.sessions) {
+        const state = (persistedState as Partial<AppState> | null) || {};
+        if (version < 51 && state.sessions) {
           const cleanedSessions: typeof state.sessions = {};
           Object.entries(state.sessions).forEach(([clubId, sess]) => {
-            cleanedSessions[clubId] = { ...sess, presentPersonIds: [], teams: [] };
+            cleanedSessions[clubId] = {
+              inventory: sess?.inventory || {},
+              presentPersonIds: version < 48 ? [] : (sess?.presentPersonIds || []),
+              teams: [],
+            };
           });
-          return { ...state, sessions: cleanedSessions };
+          return { activeClub: state.activeClub || null, clubSettings: state.clubSettings, clubs: state.clubs, locations: state.locations, sessions: cleanedSessions };
         }
         return state;
       },
       onRehydrateStorage: () => (state) => {
-          if (state) {
-              state.setHasHydrated(true);
-          }
+        if (state) {
+          state.setHasHydrated(true);
+        }
       },
-      partialize: (state) => ({
-        user: state.user,
-        userProfile: state.userProfile,
-        activeClub: state.activeClub,
-        memberships: state.memberships,
-        people: state.people,
-        sessions: state.sessions,
-        clubSettings: state.clubSettings,
-        permissions: state.permissions,
-        clubs: state.clubs,
-        superAdmins: state.superAdmins,
-        protectedAdmins: state.protectedAdmins,
-        pairingDirty: state.pairingDirty,
-        snapshots: state.snapshots,
-        invites: state.invites,
-        notifications: state.notifications,
-        unreadCount: state.unreadCount,
-        seenNotificationKeys: state.seenNotificationKeys
-      })
+      partialize: (state) => {
+        const sanitizedSessions: typeof state.sessions = {};
+        Object.entries(state.sessions || {}).forEach(([clubId, sess]) => {
+          sanitizedSessions[clubId] = {
+            inventory: sess?.inventory || {},
+            presentPersonIds: sess?.presentPersonIds || [],
+            teams: [],
+          };
+        });
+        return {
+          activeClub: state.activeClub,
+          sessions: sanitizedSessions,
+          clubSettings: state.clubSettings,
+          clubs: state.clubs,
+          locations: state.locations,
+          pairingDirty: state.pairingDirty,
+          seenNotificationKeys: state.seenNotificationKeys,
+        };
+      },
     }
   )
 );

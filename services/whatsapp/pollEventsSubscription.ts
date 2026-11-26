@@ -1,4 +1,4 @@
-import { collection, onSnapshot, Unsubscribe } from 'firebase/firestore';
+import { collection, limit, onSnapshot, query, Unsubscribe } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { PollEvent } from '../../types/whatsapp';
 import { extractOptionLabels, formatHebrewPollDate, getPollColorToken } from './pollFormatting';
@@ -80,7 +80,7 @@ export const subscribeToPollsEvents = (
   };
 
   const unsub = onSnapshot(
-    collection(db, path),
+    query(collection(db, path), limit(150)),
     (snap) => {
       if (hasInitialSnap) {
         snap.docChanges().forEach((change) => {

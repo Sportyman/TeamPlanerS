@@ -2,6 +2,7 @@ import React from 'react';
 import { Person, Role, getRoleLabel } from '../../types';
 import { Star, Edit, Trash2, ShipWheel, Tag, UserCheck } from 'lucide-react';
 import { WhatsAppAvatar } from '../whatsapp/WhatsAppAvatar';
+import { usePermissions } from '../../hooks/usePermissions';
 
 interface PeopleTableProps {
   people: Person[];
@@ -11,6 +12,7 @@ interface PeopleTableProps {
 }
 
 export const PeopleTable: React.FC<PeopleTableProps> = ({ people, onEdit, onDelete, onPromoteWhatsAppMember }) => {
+  const { canViewPhones } = usePermissions();
   const getRankColor = (rank: number) => {
     if (rank <= 2) return 'text-red-500';
     if (rank === 3) return 'text-yellow-500';
@@ -52,7 +54,7 @@ export const PeopleTable: React.FC<PeopleTableProps> = ({ people, onEdit, onDele
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap tabular-nums">
                       <span className={`md:hidden font-bold ${getRoleColor(person.role)}`}>{getRoleLabel(person.role, person.gender)}</span>
-                      {person.phone && <span className="font-mono" dir="ltr">{person.phone}</span>}
+                      {canViewPhones && person.phone && <span className="font-mono" dir="ltr">{person.phone}</span>}
                       {(person.attendanceCount || 0) > 0 && <span>· {person.attendanceCount} אימונים</span>}
                       {person.isWhatsAppGroupOnly && <span className="text-emerald-700 font-semibold">· מקבוצת הוואטסאפ</span>}
                     </div>

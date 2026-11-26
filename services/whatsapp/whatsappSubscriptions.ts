@@ -1,5 +1,5 @@
 import { db } from '../../firebase';
-import { collection, doc, getDocs, onSnapshot, query, Unsubscribe, where } from 'firebase/firestore';
+import { collection, doc, getDocs, limit, onSnapshot, query, Unsubscribe, where } from 'firebase/firestore';
 import { ClubID } from '../../types';
 import { ClubWhatsAppConfig, PollVote, WhatsAppMemberMapping } from '../../types/whatsapp';
 import { DEFAULT_KEYWORD_RULES } from '../../config/whatsappDefaults';
@@ -53,7 +53,7 @@ export const subscribeToWhatsAppMembers = (
 ): Unsubscribe => {
   const path = 'whatsapp_members';
   return onSnapshot(
-    collection(db, path),
+    query(collection(db, path), limit(300)),
     (snap) => {
       const parsed: WhatsAppMemberMapping[] = snap.docs.map((d) => {
         const data = d.data();

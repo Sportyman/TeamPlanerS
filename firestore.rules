@@ -1,0 +1,226 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-@.]+$');
+    }
+
+    function isVerified() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwnerEmail() {
+      return isVerified() && request.auth.token.email.lower() == 'shay4383@gmail.com';
+    }
+
+    function isSuperAdmin() {
+      return isOwnerEmail() || (
+        isVerified()
+        && exists(/databases/$(database)/documents/config/global)
+        && request.auth.token.email.lower() in get(/databases/$(database)/documents/config/global).data.superAdmins
+      );
+    }
+
+    function hasClubGrant(clubId, minTier) {
+      return exists(/databases/$(database)/documents/access_grants/$(request.auth.uid + '_CLUB_' + clubId))
+        && get(/databases/$(database)/documents/access_grants/$(request.auth.uid + '_CLUB_' + clubId)).data.isActive == true
+        && get(/databases/$(database)/documents/access_grants/$(request.auth.uid + '_CLUB_' + clubId)).data.tier >= minTier
+        && (
+          get(/databases/$(database)/documents/access_grants/$(request.auth.uid + '_CLUB_' + clubId)).data.expiresAtMs == null
+          || get(/databases/$(database)/documents/access_grants/$(request.auth.uid + '_CLUB_' + clubId)).data.expiresAtMs > request.time.toMillis()
+        );
+    }
+
+    function hasLegacyMembershipLevel(clubId, minLevel) {
+      return exists(/databases/$(database)/documents/memberships/$(clubId + '_' + request.auth.uid))
+        && get(/databases/$(database)/documents/memberships/$(clubId + '_' + request.auth.uid)).data.status == 'ACTIVE'
+        && get(/databases/$(database)/documents/memberships/$(clubId + '_' + request.auth.uid)).data.accessLevel >= minLevel;
+    }
+
+    function isClubStaffOrInstructor(clubId) {
+      return isSuperAdmin() || (isVerified() && isValidId(clubId) && (hasLegacyMembershipLevel(clubId, 1) || hasClubGrant(clubId, 1)));
+    }
+
+    function isClubAdmin(clubId) {
+      return isSuperAdmin() || (isVerified() && isValidId(clubId) && (hasLegacyMembershipLevel(clubId, 2) || hasClubGrant(clubId, 2)));
+    }
+
+    function isAnyApprovedStaff() {
+      return isSuperAdmin() || (isVerified() && (
+        (exists(/databases/$(database)/documents/staff_index/$(request.auth.uid))
+          && get(/databases/$(database)/documents/staff_index/$(request.auth.uid)).data.active == true)
+        || hasLegacyMembershipLevel('KAYAK', 1)
+        || hasLegacyMembershipLevel('SAILING', 1)
+      ));
+    }
+
+    function isValidProfile(data, uid) {
+      return data.uid == uid
+        && data.firstName is string && data.firstName.size() <= 60
+        && data.lastName is string && data.lastName.size() <= 60
+        && (!('medicalNotes' in data) || (data.medicalNotes is string && data.medicalNotes.size() <= 1000))
+        && (!('primaryPhone' in data) || (data.primaryPhone is string && data.primaryPhone.size() <= 32));
+    }
+
+    function isValidSharedPairing(data) {
+      return data.clubId is string && data.clubId.size() <= 80
+        && data.teams is list && data.teams.size() <= 60
+        && data.sanitizedForPublic == true
+        && data.expiresAtMs is int && data.expiresAtMs > request.time.toMillis();
+    }
+
+    match /config/global {
+      allow read: if isVerified();
+      allow update: if isSuperAdmin()
+        && 'shay4383@gmail.com' in request.resource.data.superAdmins
+        && request.resource.data.superAdmins.hasAll(resource.data.protectedAdmins)
+        && request.resource.data.protectedAdmins == resource.data.protectedAdmins;
+      allow create, delete: if false;
+    }
+
+    match /profiles/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
+      allow list: if isSuperAdmin();
+      allow create, update: if isVerified() && isValidId(uid)
+        && (request.auth.uid == uid || isSuperAdmin())
+        && isValidProfile(request.resource.data, uid);
+      allow delete: if isSuperAdmin();
+    }
+
+    match /memberships/{membershipId} {
+      allow get: if isVerified() && isValidId(membershipId) && (
+        resource.data.uid == request.auth.uid || isSuperAdmin() || isClubStaffOrInstructor(resource.data.clubId)
+      );
+      allow list: if isVerified() && (
+        resource.data.uid == request.auth.uid || isSuperAdmin() || isClubStaffOrInstructor(resource.data.clubId)
+      );
+      allow create: if isVerified() && isValidId(membershipId)
+        && request.resource.data.uid is string
+        && request.resource.data.clubId is string
+        && (
+          isSuperAdmin()
+          || isClubAdmin(request.resource.data.clubId)
+          || isClubStaffOrInstructor(request.resource.data.clubId)
+          || (
+            request.resource.data.uid == request.auth.uid
+            && request.resource.data.status == 'PENDING'
+            && request.resource.data.accessLevel == 0
+          )
+        );
+      allow update: if isVerified() && isValidId(membershipId) && (
+        isSuperAdmin()
+        || isClubAdmin(resource.data.clubId)
+        || (
+          isClubStaffOrInstructor(resource.data.clubId)
+          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['accessLevel', 'status', 'uid', 'clubId'])
+        )
+        || (
+          resource.data.uid == request.auth.uid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'firstName', 'lastName', 'phone', 'photoURL', 'medicalNotes', 'gender', 'isSkipper', 'lastUpdate'])
+        )
+      );
+      allow delete: if isVerified() && isValidId(membershipId) && (isSuperAdmin() || isClubAdmin(resource.data.clubId));
+    }
+
+    match /clubs/{clubId} {
+      allow read: if isVerified();
+      allow create, update: if isVerified() && isValidId(clubId) && (isSuperAdmin() || isClubAdmin(clubId));
+      allow delete: if isSuperAdmin();
+    }
+
+    match /invites/{inviteId} {
+      allow read: if isVerified();
+      allow create: if isVerified() && isValidId(inviteId) && (isSuperAdmin() || isClubAdmin(request.resource.data.clubId));
+      allow update: if isVerified() && isValidId(inviteId) && (
+        isSuperAdmin()
+        || isClubAdmin(resource.data.clubId)
+        || (
+          resource.data.isActive == true
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usageCount'])
+          && request.resource.data.usageCount == resource.data.usageCount + 1
+        )
+      );
+      allow delete: if isVerified() && isValidId(inviteId) && (isSuperAdmin() || isClubAdmin(resource.data.clubId));
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isVerified() && (isSuperAdmin() || isClubStaffOrInstructor(resource.data.clubId));
+      allow create: if isVerified() && isValidId(notificationId)
+        && request.resource.data.senderId == request.auth.uid
+        && request.resource.data.message is string
+        && request.resource.data.message.size() <= 500;
+      allow update, delete: if isVerified() && (isSuperAdmin() || isClubAdmin(resource.data.clubId));
+    }
+
+    match /polls_events/{pollDocId} {
+      allow read: if isAnyApprovedStaff();
+      allow delete, update: if isAnyApprovedStaff();
+      allow create: if false;
+    }
+
+    match /poll_votes/{voteDocId} {
+      allow read, delete: if isAnyApprovedStaff();
+      allow create, update: if false;
+    }
+
+    match /whatsapp_members/{memberDocId} {
+      allow read, create, update: if isAnyApprovedStaff();
+      allow delete: if isSuperAdmin();
+    }
+
+    match /bot_metadata/{docId} {
+      allow read, write: if false;
+    }
+
+    match /staff_index/{uid} {
+      allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
+      allow create, update: if isVerified() && isValidId(uid) && (
+        isSuperAdmin() || (request.resource.data.clubId is string && isClubAdmin(request.resource.data.clubId))
+      );
+      allow list, delete: if isSuperAdmin();
+    }
+
+    match /access_grants/{grantId} {
+      allow get, list: if isVerified() && (
+        resource.data.uid == request.auth.uid
+        || resource.data.email == request.auth.token.email.lower()
+        || resource.data.grantedByUid == request.auth.uid
+        || isSuperAdmin()
+      );
+      allow create, update: if isVerified() && isValidId(grantId) && (
+        isSuperAdmin()
+        || (
+          request.resource.data.grantedByUid == request.auth.uid
+          && request.resource.data.tier is int
+          && request.resource.data.tier >= 0
+          && request.resource.data.tier < 5
+          && request.resource.data.scope.type == 'CLUB'
+          && isClubAdmin(request.resource.data.scope.clubId)
+        )
+      );
+      allow delete: if isSuperAdmin();
+    }
+
+    match /permission_audit_logs/{logId} {
+      allow read: if isSuperAdmin();
+      allow create: if isVerified() && isValidId(logId) && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /shared_pairings/{shareId} {
+      allow get: if isValidId(shareId)
+        && resource.data.expiresAtMs is int
+        && resource.data.expiresAtMs > request.time.toMillis();
+      allow list: if isSuperAdmin();
+      allow create: if isVerified() && isValidId(shareId)
+        && request.resource.data.createdBy == request.auth.uid
+        && isClubStaffOrInstructor(request.resource.data.clubId)
+        && isValidSharedPairing(request.resource.data);
+      allow update, delete: if isSuperAdmin() || (isVerified() && isValidId(shareId) && resource.data.createdBy == request.auth.uid);
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { db } from '../firebase';
 import { doc, getDoc, getDocFromServer, setDoc, collection, query, where, getDocs, getDocsFromServer, updateDoc } from 'firebase/firestore';
-import { UserProfile, ClubMembership, MembershipStatus } from '../types';
+import { UserProfile, ClubMembership, MembershipStatus, AccessLevel } from '../types';
+import { syncStaffIndexForUser } from './auth/accessGrantService';
 import { sendNotificationToClub } from './syncService';
 
 export const getMembershipId = (clubId: string, uid: string) => `${clubId}_${uid}`;
@@ -59,6 +60,8 @@ export const approveMembership = async (membershipId: string, updates: Partial<C
         const snap = await getDocFromServer(docRef);
         if (snap.exists()) {
             const data = snap.data();
+            const grantedLevel = typeof data.accessLevel === 'number' ? data.accessLevel : AccessLevel.NONE;
+            await syncStaffIndexForUser(data.uid, data.clubId, grantedLevel >= AccessLevel.STAFF);
             await sendNotificationToClub(data.clubId, `חבר חדש אושר והצטרף לחוג`, 'SUCCESS');
         }
     } catch (error) {

@@ -45,6 +45,7 @@ export const createInviteSlice: StateCreator<AppState, [], [], InviteSlice> = (s
     if (!user) return null;
 
     const token = generateSecureInviteToken();
+    const now = Date.now();
     const newInvite: ClubInvite = {
       id: doc(collection(db, 'invites')).id,
       clubId,
@@ -52,7 +53,9 @@ export const createInviteSlice: StateCreator<AppState, [], [], InviteSlice> = (s
       autoApprove: false,
       token,
       usageCount: 0,
-      createdAt: new Date().toISOString(),
+      maxUses: 50,
+      expiresAt: new Date(now + 30 * 24 * 60 * 60 * 1000).toISOString(),
+      createdAt: new Date(now).toISOString(),
       createdBy: user.uid,
       isActive: true
     };

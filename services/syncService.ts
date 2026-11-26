@@ -1,14 +1,15 @@
-import { db } from '../firebase';
-import { doc, getDoc, getDocs, getDocsFromServer, setDoc, collection, query, where, onSnapshot, Unsubscribe, addDoc, increment } from 'firebase/firestore';
+import { auth, db } from '../firebase';
+import { doc, getDoc, getDocs, getDocsFromServer, setDoc, collection, query, where, onSnapshot, Unsubscribe, addDoc } from 'firebase/firestore';
 import { useAppStore } from '../store';
 import { Person, ClubID, MembershipStatus, Role, AccessLevel, Gender } from '../types';
 import { fetchCloudClubsCatalog, syncStrandedLocalClubsToCloud } from './auth/superAdminService';
 import { fetchGlobalLocations } from './scheduleService';
 import { hydratePeopleFromMemberships } from './membershipHydration';
-import { buildNextActivityHistory } from './activityHistoryService';
+import { resolveEffectiveClubAccess } from './auth/rbacService';
+import { recordClubAttendance } from './clubAttendanceService';
 import { addLog, downloadSystemLogs, registerTelemetryProvider } from './logging/systemLogger';
 
-export { addLog, downloadSystemLogs };
+export { addLog, downloadSystemLogs, recordClubAttendance };
 
 registerTelemetryProvider(() => {
   const s = useAppStore.getState();
@@ -25,15 +26,27 @@ registerTelemetryProvider(() => {
 let inflightGlobalConfig: Promise<void> | null = null;
 let lastGlobalConfigTs = 0;
 
+const getHydrateOptions = (clubId: ClubID) => {
+    const s = useAppStore.getState();
+    const club = s.clubs.find((c) => c.id === clubId) || null;
+    const access = resolveEffectiveClubAccess({
+        userEmail: s.user?.email, isSuperAdmin: Boolean(s.user?.isAdmin), isOwner: Boolean(s.user?.isOwner),
+        memberships: s.memberships, accessGrants: s.accessGrants, club, activeClubId: clubId,
+    });
+    return {
+        isSuperAdmin: Boolean(s.user?.isAdmin),
+        includeSensitive: access.permissions.has('view_medical') || access.permissions.has('view_phones'),
+    };
+};
+
 export const subscribeToClubData = (clubId: ClubID): Unsubscribe => {
     const { setPeople, setSyncStatus, setInitialLoading } = useAppStore.getState();
     addLog(`Starting reactive subscription for club: ${clubId}`, 'SYNC');
     setSyncStatus('SYNCING');
     setInitialLoading(true);
-
     const membershipsQuery = query(collection(db, 'memberships'), where('clubId', '==', clubId), where('status', '==', MembershipStatus.ACTIVE));
     return onSnapshot(membershipsQuery, async (snapshot) => {
-        const peopleList = await hydratePeopleFromMemberships(snapshot.docs.map(d => d.data()));
+        const peopleList = await hydratePeopleFromMemberships(snapshot.docs.map(d => d.data()), getHydrateOptions(clubId));
         setPeople(peopleList);
         setSyncStatus('SYNCED');
         setInitialLoading(false);
@@ -62,7 +75,7 @@ export const forceFullSync = async (uid?: string, clubId?: ClubID | null): Promi
         if (clubId) {
             const q = query(collection(db, 'memberships'), where('clubId', '==', clubId), where('status', '==', MembershipStatus.ACTIVE));
             const snap = await getDocsFromServer(q).catch(() => getDocs(q));
-            const peopleList = await hydratePeopleFromMemberships(snap.docs.map(d => d.data()));
+            const peopleList = await hydratePeopleFromMemberships(snap.docs.map(d => d.data()), getHydrateOptions(clubId));
             store.setPeople(peopleList);
             syncedCount = peopleList.length;
         }
@@ -104,55 +117,6 @@ export const addPersonToClubCloud = async (clubId: ClubID, person: Person) => {
     }
 };
 
-export const recordClubAttendance = async (
-    clubId: ClubID,
-    attendedPeople: Person[],
-    pollMeta?: { pollId?: string; question?: string }
-) => {
-    const today = new Date().toISOString().slice(0, 10);
-    const nowIso = new Date().toISOString();
-    const store = useAppStore.getState();
-    const updatedMap = new Map<string, Person>();
-    await Promise.all(attendedPeople.map(async (p) => {
-        const savedBase = store.people.find((existing) => existing.clubId === clubId && existing.id === p.id);
-        const keepBaseRole = Boolean(savedBase && !savedBase.isWhatsAppGroupOnly && savedBase.role !== Role.UNASSIGNED);
-        const persistedRole = keepBaseRole ? savedBase!.role : p.role;
-        const { nextHistory, isNewDay, changedRoleOnSameDay } = buildNextActivityHistory(p, today, nowIso, pollMeta);
-        if (!isNewDay && !changedRoleOnSameDay) return;
-        try {
-            const payload: Record<string, any> = {
-                uid: p.id, clubId, displayName: p.name, gender: p.gender || Gender.MALE,
-                role: persistedRole, rank: p.rank ?? 3, isSkipper: Boolean(p.isSkipper),
-                phone: p.phone || '', status: MembershipStatus.ACTIVE,
-                activityHistory: nextHistory, lastUpdate: nowIso,
-            };
-            if (isNewDay) {
-                payload.attendanceCount = increment(1);
-                payload.lastAttendedAt = nowIso;
-            }
-            if (p.photoURL) payload.photoURL = p.photoURL;
-            await setDoc(doc(db, 'memberships', `${clubId}_${p.id}`), payload, { merge: true });
-            updatedMap.set(p.id, {
-                ...p,
-                role: persistedRole,
-                isWhatsAppGroupOnly: false,
-                attendanceCount: isNewDay ? (p.attendanceCount || 0) + 1 : p.attendanceCount,
-                lastAttendedAt: isNewDay ? nowIso : p.lastAttendedAt,
-                activityHistory: nextHistory,
-            });
-        } catch (err) {
-            addLog(`Attendance count update skipped for ${p.name}: ${err}`, 'WARN');
-        }
-    }));
-    if (updatedMap.size > 0) {
-        const currentClubIds = new Set(store.people.map((p) => `${p.clubId}:${p.id}`));
-        const nextPeople = store.people.map((p) => (p.clubId === clubId && updatedMap.has(p.id) ? updatedMap.get(p.id)! : p));
-        updatedMap.forEach((p) => { if (!currentClubIds.has(`${clubId}:${p.id}`)) nextPeople.push(p); });
-        store.setPeople(nextPeople);
-        addLog(`Recorded club attendance for ${clubId}`, 'STATE', { updatedCount: updatedMap.size, totalAttended: attendedPeople.length });
-    }
-};
-
 export const ensureAdminMembership = async (clubId: ClubID, user: { uid: string; email: string; isAdmin: boolean }) => {
     if (!user || !clubId) return;
     try {
@@ -166,6 +130,7 @@ export const ensureAdminMembership = async (clubId: ClubID, user: { uid: string;
 };
 
 export const fetchGlobalConfig = async (force = false) => {
+    if (!auth.currentUser?.emailVerified) return;
     if (inflightGlobalConfig) return inflightGlobalConfig;
     if (!force && Date.now() - lastGlobalConfigTs < 3000) return;
     inflightGlobalConfig = (async () => {

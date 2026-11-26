@@ -1,0 +1,116 @@
+{
+  "entities": {
+    "GlobalConfig": {
+      "title": "GlobalConfig",
+      "description": "Protected and active Super Admins and legacy permission overrides",
+      "type": "object",
+      "properties": {
+        "superAdmins": { "type": "array" },
+        "protectedAdmins": { "type": "array" },
+        "permissions": { "type": "array" }
+      },
+      "required": ["superAdmins", "protectedAdmins"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user profile containing PII and medical notes",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 160 },
+        "firstName": { "type": "string", "maxLength": 60 },
+        "lastName": { "type": "string", "maxLength": 60 },
+        "primaryPhone": { "type": "string", "maxLength": 32 },
+        "contactEmail": { "type": "string", "maxLength": 160 },
+        "gender": { "type": "string" },
+        "isSkipper": { "type": "boolean" },
+        "medicalNotes": { "type": "string", "maxLength": 1000 },
+        "photoURL": { "type": "string", "maxLength": 500 }
+      },
+      "required": ["uid", "firstName", "lastName", "primaryPhone", "gender"]
+    },
+    "ClubMembership": {
+      "title": "ClubMembership",
+      "description": "Club-scoped participant or instructor membership record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "maxLength": 160 },
+        "clubId": { "type": "string", "maxLength": 80 },
+        "role": { "type": "string" },
+        "accessLevel": { "type": "number" },
+        "status": { "type": "string" },
+        "displayName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 32 },
+        "notes": { "type": "string", "maxLength": 1000 },
+        "medicalNotes": { "type": "string", "maxLength": 1000 }
+      },
+      "required": ["uid", "clubId", "status"]
+    },
+    "Club": {
+      "title": "Club",
+      "description": "Club catalog, schedule, weather threshold, and WhatsApp group configuration",
+      "type": "object",
+      "properties": {
+        "label": { "type": "string", "maxLength": 120 },
+        "regionId": { "type": "string", "maxLength": 60 },
+        "domainId": { "type": "string", "maxLength": 60 },
+        "isDeleted": { "type": "boolean" }
+      }
+    },
+    "ClubInvite": {
+      "title": "ClubInvite",
+      "description": "Time-bound and usage-capped club invite token",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 80 },
+        "clubId": { "type": "string", "maxLength": 80 },
+        "token": { "type": "string", "maxLength": 128 },
+        "usageCount": { "type": "number" },
+        "maxUses": { "type": "number" },
+        "expiresAt": { "type": "string", "maxLength": 40 },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "clubId", "token", "isActive"]
+    },
+    "AccessGrant": {
+      "title": "AccessGrant",
+      "description": "Hierarchical 6-tier permission grant with optional checkbox overrides and TTL",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "maxLength": 160 },
+        "uid": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "tier": { "type": "number" },
+        "scope": { "type": "object" },
+        "customAllow": { "type": "array" },
+        "customDeny": { "type": "array" },
+        "expiresAtMs": { "type": "number" },
+        "grantedByUid": { "type": "string", "maxLength": 160 },
+        "isActive": { "type": "boolean" }
+      },
+      "required": ["id", "uid", "tier", "scope", "grantedByUid", "isActive"]
+    },
+    "SharedPairing": {
+      "title": "SharedPairing",
+      "description": "24-hour ephemeral sanitized boat pairing view with masked names",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string", "maxLength": 80 },
+        "clubName": { "type": "string", "maxLength": 100 },
+        "teams": { "type": "array" },
+        "sanitizedForPublic": { "type": "boolean" },
+        "createdBy": { "type": "string", "maxLength": 160 },
+        "expiresAtMs": { "type": "number" }
+      },
+      "required": ["clubId", "teams", "createdBy", "expiresAtMs"]
+    }
+  },
+  "firestore": {
+    "/config/global": { "schema": { "$ref": "#/entities/GlobalConfig" }, "description": "Global admin configuration" },
+    "/profiles/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles" },
+    "/memberships/{membershipId}": { "schema": { "$ref": "#/entities/ClubMembership" }, "description": "Club-scoped memberships" },
+    "/clubs/{clubId}": { "schema": { "$ref": "#/entities/Club" }, "description": "Clubs and shared locations catalog" },
+    "/invites/{inviteId}": { "schema": { "$ref": "#/entities/ClubInvite" }, "description": "Invite tokens" },
+    "/access_grants/{grantId}": { "schema": { "$ref": "#/entities/AccessGrant" }, "description": "6-tier RBAC grants" },
+    "/shared_pairings/{shareId}": { "schema": { "$ref": "#/entities/SharedPairing" }, "description": "Ephemeral 24h share links" }
+  }
+}

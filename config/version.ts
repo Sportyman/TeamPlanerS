@@ -1,3 +1,3 @@
-export const APP_VERSION = '6.3.37';
+export const APP_VERSION = '6.3.38';
 export const LAST_COMMIT_MESSAGE =
-  'fix(whatsapp): expand bot contact name extraction (pushname, notify, formattedName), preserve contact metadata across poll votes, normalize all 972 phone fallbacks to 05X, and avoid saving numeric labels as pushName';
+  'feat(security,rbac): harden Firestore rules & blueprint, strip PII from localStorage, enforce 6-tier hierarchical RBAC with checkbox overrides and temporary delegation TTL, switch to 24h ephemeral share links, remove Tailwind CDN & importmap, and harden Vercel CSP headers';
