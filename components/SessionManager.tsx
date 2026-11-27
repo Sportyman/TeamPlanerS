@@ -161,7 +161,7 @@ export const SessionManager: React.FC = () => {
           onBack={() => handleStepChange(1)} onStartPairing={startPairing}
         />
       )}
-      {step === 3 && <PairingBoard />}
+      {step === 3 && <PairingBoard effectivePeople={allClubPeople} boatDefs={boatDefinitions} />}
     </div>
   );
 };

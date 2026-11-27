@@ -46,6 +46,25 @@ export const clearDeletedPollAttendance = (
   return arraysEqualAsSets(currentPresentIds, nextIds) ? null : nextIds;
 };
 
+export const buildPollSyncSignature = (
+  pollId: string,
+  summary: ResolvedPollSummary
+): string => {
+  const statusSig = Object.entries(summary.personStatusMap)
+    .map(([id, st]) => `${id}:${st.intent}:${st.pollRole || ''}`)
+    .sort()
+    .join('|');
+  return `${pollId}::${[...summary.attendingPersonIds].sort().join(',')}::${statusSig}`;
+};
+
+export const recordSyncedPollAttendance = (
+  clubId: string,
+  pollId: string,
+  autoIds: string[]
+): void => {
+  writeSyncedRecord(clubId, { pollId, autoIds });
+};
+
 export const reconcileInitialPollAttendance = (
   clubId: string,
   summary: ResolvedPollSummary,

@@ -25,7 +25,7 @@ export const VoteAlertsBanner: React.FC<VoteAlertsBannerProps> = ({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2 text-xs font-bold text-amber-900">
           <BellRing size={15} className="text-amber-700 shrink-0" />
-          <span>שינויי הצבעה בזמן אמת ({alerts.length}) — הרשימה לא שונתה אוטומטית</span>
+          <span>עדכוני הצבעה בזמן אמת ({alerts.length}) — הנוכחות והתפקיד עודכנו אוטומטית</span>
         </div>
         <button
           type="button"

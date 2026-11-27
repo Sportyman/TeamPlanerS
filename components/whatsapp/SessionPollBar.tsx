@@ -6,7 +6,6 @@ import { PollSelectorDropdown } from './PollSelectorDropdown';
 import { VoterLinkModal } from './VoterLinkModal';
 import { WhatsAppRosterModal } from './WhatsAppRosterModal';
 import { GroupLinkSelect } from './GroupLinkSelect';
-import { UnmatchedPollsNotice } from './UnmatchedPollsNotice';
 import { PollManageModal } from './PollManageModal';
 import { formatFirestoreErrorMessage } from '../../services/whatsapp/pollFormatting';
 import { AlertCircle, Archive, Download, MessageSquare, RefreshCw, Settings2, UserCheck, Users } from 'lucide-react';
@@ -14,7 +13,6 @@ import { AlertCircle, Archive, Download, MessageSquare, RefreshCw, Settings2, Us
 interface SessionPollBarProps {
   activeClub: ClubID;
   polls: PollEvent[];
-  unmatchedPolls?: PollEvent[];
   activePoll: PollEvent | null;
   summary: ResolvedPollSummary | null;
   people: Person[];
@@ -38,7 +36,7 @@ interface SessionPollBarProps {
 }
 
 export const SessionPollBar: React.FC<SessionPollBarProps> = ({
-  activeClub, polls, unmatchedPolls = [], activePoll, summary, people, presentIds, linkedGroups, availableGroups,
+  activeClub, polls, activePoll, summary, people, presentIds, linkedGroups, availableGroups,
   mappings, syncCandidates, isLoading, error,
   onSelectPoll, onLinkGroup, onApplyAttendance, onLinkVoter, onAddGuest,
   onConfirmCandidate, onImportRoster, onUpdatePersonRole, pollManage, onRetry,
@@ -92,8 +90,6 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
             </p>
           )}
         </div>
-        {unmatchedPolls.length > 0 && <UnmatchedPollsNotice unmatchedPolls={unmatchedPolls} onLinkGroup={onLinkGroup} pollManage={pollManage} onOpenManage={() => setShowManageModal(true)} compact />}
-        {showManageModal && pollManage && <PollManageModal manage={pollManage} onClose={() => setShowManageModal(false)} />}
       </div>
     );
   }
@@ -124,7 +120,6 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
             <WhatsAppRosterModal activeClub={activeClub} linkedGroups={linkedGroups} mappings={mappings} people={people} syncCandidates={syncCandidates} onConfirmCandidate={onConfirmCandidate} onImportEntries={onImportRoster} onUpdatePersonRole={onUpdatePersonRole} onClose={() => setShowRosterModal(false)} />
           )}
         </div>
-        {unmatchedPolls.length > 0 && <UnmatchedPollsNotice unmatchedPolls={unmatchedPolls} onLinkGroup={onLinkGroup} pollManage={pollManage} onOpenManage={() => setShowManageModal(true)} compact />}
         {showManageModal && pollManage && <PollManageModal manage={pollManage} onClose={() => setShowManageModal(false)} />}
       </div>
     );

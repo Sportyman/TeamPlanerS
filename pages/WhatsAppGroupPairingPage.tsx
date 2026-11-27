@@ -134,6 +134,7 @@ export const WhatsAppGroupPairingPage: React.FC = () => {
           )}
           {unmatchedPolls.length > 0 && (
             <UnmatchedPollsNotice
+              clubId={activeClub || undefined}
               unmatchedPolls={unmatchedPolls}
               onLinkGroup={linkClubGroup}
               pollManage={pollManageActions}

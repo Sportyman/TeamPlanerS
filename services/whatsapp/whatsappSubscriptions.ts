@@ -31,7 +31,12 @@ export const subscribeToPollVotes = (
           profilePicUrl: contact.profilePicUrl,
           phone: contact.phone,
           selectedOptions: extractOptionLabels(data.selectedOptions),
-          timestampMs: toTimestampMs(data.interractedAt) || toTimestampMs(data.timestamp),
+          timestampMs:
+            toTimestampMs(data.interractedAt) ||
+            toTimestampMs(data.timestamp) ||
+            toTimestampMs(data.updatedAt) ||
+            toTimestampMs(data.votedAt) ||
+            toTimestampMs(data.createdAt),
           interractedAtMs: toTimestampMs(data.interractedAt) || undefined,
         };
       });

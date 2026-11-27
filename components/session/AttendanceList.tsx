@@ -10,6 +10,7 @@ import { sortAttendancePeople } from '../../services/whatsapp/rosterMerge';
 import { SessionPollBar } from '../whatsapp/SessionPollBar';
 import { VoteAlertsBanner } from '../whatsapp/VoteAlertsBanner';
 import { RoleStreakSuggestionsBanner } from '../whatsapp/RoleStreakSuggestionsBanner';
+import { UnmatchedPollsNotice } from '../whatsapp/UnmatchedPollsNotice';
 import { AttendancePersonCard } from './AttendancePersonCard';
 import { AttendanceToolbar, SortType } from './AttendanceToolbar';
 import { ParticipantContactSheet } from './ParticipantContactSheet';
@@ -103,9 +104,9 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
   };
 
   return (
-    <div className="bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-200/90 space-y-5">
+    <div className="surface-3d p-4 sm:p-6 rounded-3xl space-y-5">
       <SessionPollBar
-        activeClub={activeClub || ''} polls={polls} unmatchedPolls={unmatchedPolls} activePoll={activePoll} summary={summary} people={displayPeople}
+        activeClub={activeClub || ''} polls={polls} activePoll={activePoll} summary={summary} people={displayPeople}
         presentIds={presentIds} linkedGroups={clubConfig.linkedGroups} availableGroups={availableGroups}
         mappings={mappings} syncCandidates={syncCandidates} isLoading={isPollLoading} error={pollError}
         onSelectPoll={setSelectedPollId} onLinkGroup={linkClubGroup} onApplyAttendance={applyPollAttendance}
@@ -146,12 +147,12 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
         <div className="space-y-3">
           {checkedPeople.length > 0 && (
             <button type="button" onClick={() => setShowUnchecked((v) => !v)} className="w-full min-h-[44px] flex items-center gap-3 py-1 text-xs font-bold text-slate-500 hover:text-slate-800 group">
-              <div className="h-px bg-slate-200 flex-1 group-hover:bg-slate-300" />
+              <div className="h-px bg-sky-100 flex-1 group-hover:bg-sky-200" />
               <span className="flex items-center gap-1 whitespace-nowrap tabular-nums">
                 {isUncheckedVisible ? `הסתר משתתפים שלא אישרו הגעה (${uncheckedPeople.length})` : `משתתפים שלא אישרו הגעה (${uncheckedPeople.length})`}
                 {isUncheckedVisible ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
               </span>
-              <div className="h-px bg-slate-200 flex-1 group-hover:bg-slate-300" />
+              <div className="h-px bg-sky-100 flex-1 group-hover:bg-sky-200" />
             </button>
           )}
           {isUncheckedVisible && (
@@ -173,12 +174,22 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
         <button
           onClick={onNext}
           disabled={presentIds.length === 0}
-          className="w-full md:w-auto min-h-[48px] bg-brand-600 disabled:opacity-50 hover:bg-brand-700 text-white px-8 py-3 rounded-2xl font-extrabold text-base sm:text-lg shadow-lg flex items-center justify-center gap-2.5 transition-all active:scale-[0.99] whitespace-nowrap"
+          className="w-full md:w-auto min-h-[50px] btn-3d-primary disabled:opacity-50 text-white px-8 py-3 rounded-2xl font-extrabold text-base sm:text-lg flex items-center justify-center gap-2.5 whitespace-nowrap"
         >
           <span>הבא: ציוד ושיבוץ</span>
           <ArrowLeft size={20} />
         </button>
       </div>
+
+      {unmatchedPolls.length > 0 && (
+        <UnmatchedPollsNotice
+          clubId={activeClub || undefined}
+          unmatchedPolls={unmatchedPolls}
+          onLinkGroup={linkClubGroup}
+          pollManage={pollManageActions}
+          compact
+        />
+      )}
 
       <ParticipantContactSheet person={inspectPerson} canViewPhones={canViewPhones} canViewMedical={canViewMedical} onClose={() => setInspectPerson(null)} />
       {isAddingQuickly && <PersonEditorModal allPeople={displayPeople} boatDefinitions={boatDefs} onClose={() => setIsAddingQuickly(false)} onSave={handleQuickSaveNew} />}

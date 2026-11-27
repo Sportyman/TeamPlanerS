@@ -113,9 +113,13 @@ export const resolvePollSummary = (params: {
     const knownRole = person && person.role !== Role.UNASSIGNED ? person.role : undefined;
     const pollOverrides = config.pollRoleOverrides?.[poll.pollId];
     const manualOverride = (person ? pollOverrides?.[person.id] : undefined) || pollOverrides?.[vote.voter];
-    const useManualOverride = manualOverride && manualOverride.updatedAtMs >= (vote.timestampMs || 0);
+    const useManualOverride = Boolean(
+      manualOverride &&
+      !recentlyChangedVoterIds.has(vote.voter) &&
+      manualOverride.updatedAtMs >= (vote.timestampMs || 0)
+    );
     const votedRole = classification.intent === 'ATTENDING' ? classification.detectedRole : undefined;
-    const effectiveRole = (useManualOverride ? manualOverride.role : undefined)
+    const effectiveRole = (useManualOverride ? manualOverride?.role : undefined)
       || votedRole
       || knownRole
       || person?.role

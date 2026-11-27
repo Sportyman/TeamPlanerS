@@ -42,7 +42,7 @@ export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
                 <div key={pt.isoHour} className={`rounded-xl border px-2.5 py-2 text-[11px] tabular-nums space-y-0.5 ${inSession ? 'bg-white border-sky-300 shadow-2xs' : 'bg-white/60 border-slate-200/80 opacity-80'}`}>
                   <div className="flex items-center justify-between gap-1">
                     <span className="font-black text-slate-900">{pt.hourLabel}</span>
-                    {inSession && <span className="text-[10px] font-bold text-sky-700">באימון</span>}
+                    {inSession && <span className="text-[10px] font-bold text-sky-700">בפעילות</span>}
                   </div>
                   <div className="text-sky-700 font-semibold">{pt.waveHeightCm !== null ? `גלים: ${pt.waveHeightCm} ס"מ` : 'גלים: —'}</div>
                   <div className="text-slate-800 font-semibold">{w !== null ? `רוח: ${w} ${unitLabel}` : 'רוח: —'}</div>
@@ -52,7 +52,7 @@ export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
               );
             })}
           </div>
-          <p className="text-[11px] text-slate-500">בדיקת הסף מבוצעת לפי השעות המסומנות &quot;באימון&quot;; שאר השעות מוצגות למעקב לפני ואחרי הפעילות.</p>
+          <p className="text-[11px] text-slate-500">בדיקת הסף מבוצעת לפי השעות המסומנות &quot;בפעילות&quot;; שאר השעות מוצגות למעקב לפני ואחרי הפעילות.</p>
         </div>
       )}
     </div>

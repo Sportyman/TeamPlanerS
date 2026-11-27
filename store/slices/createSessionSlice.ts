@@ -1,7 +1,7 @@
 
 import { StateCreator } from 'zustand';
 import { AppState } from '../store';
-import { ClubID, SessionState, BoatInventory, BoatDefinition, PersonSnapshot } from '../../types';
+import { ClubID, SessionState, BoatInventory, BoatDefinition, Person, PersonSnapshot } from '../../types';
 import { KAYAK_DEFINITIONS, SAILING_DEFINITIONS } from '../../mockData';
 
 export interface AttendanceHistoryEntry {
@@ -16,6 +16,7 @@ export interface SessionSlice {
 
   toggleAttendance: (id: string) => void;
   setBulkAttendance: (ids: string[], label?: string) => void;
+  syncLiveSessionRoster: (effectivePeople: Person[], presentIds: string[]) => void;
   undoAttendance: () => string | null;
   updateInventory: (inventory: BoatInventory) => void;
   addBoatDefinition: (def: BoatDefinition) => void;
@@ -70,6 +71,42 @@ export const createSessionSlice: StateCreator<AppState, [], [], SessionSlice> = 
     return {
       sessions: { ...state.sessions, [activeClub]: { ...currentSession, presentPersonIds: ids } },
       attendanceHistories: { ...(state.attendanceHistories || {}), [activeClub]: [...prevHist, { ids: prevIds, label }].slice(-25) },
+      ...(currentSession.teams.length > 0 ? { pairingDirty: true } : {}),
+    };
+  }),
+
+  syncLiveSessionRoster: (effectivePeople, presentIds) => set((state) => {
+    const { activeClub } = state;
+    if (!activeClub) return state;
+    const cur = state.sessions[activeClub];
+    if (!cur || cur.teams.length === 0) return state;
+
+    const peopleMap = new Map(effectivePeople.map((p) => [p.id, p]));
+    const presentSet = new Set(presentIds);
+    let changed = false;
+
+    const nextTeams = cur.teams.map((team) => {
+      const filteredMembers = team.members.filter((m) => {
+        if (presentSet.has(m.id)) return true;
+        changed = true;
+        return false;
+      });
+      const updatedMembers = filteredMembers.map((m) => {
+        const fresh = peopleMap.get(m.id);
+        if (!fresh) return m;
+        if (fresh.role !== m.role || Boolean(fresh.isSkipper) !== Boolean(m.isSkipper) || fresh.name !== m.name) {
+          changed = true;
+          return { ...m, role: fresh.role, isSkipper: fresh.isSkipper, name: fresh.name, tags: fresh.tags };
+        }
+        return m;
+      });
+      return { ...team, members: updatedMembers };
+    });
+
+    if (!changed) return state;
+    return {
+      sessions: { ...state.sessions, [activeClub]: { ...cur, teams: nextTeams } },
+      pairingDirty: true,
     };
   }),
 

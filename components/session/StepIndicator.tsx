@@ -22,7 +22,7 @@ export const StepIndicator: React.FC<StepIndicatorProps> = ({
 
   return (
     <div
-      className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl bg-white border border-slate-200/80 shadow-xs"
+      className="grid grid-cols-3 gap-1.5 p-1.5 rounded-2xl surface-3d"
       role="tablist"
       aria-label="שלבי הפעילות"
     >
@@ -36,10 +36,10 @@ export const StepIndicator: React.FC<StepIndicatorProps> = ({
             aria-selected={active}
             disabled={s.disabled}
             onClick={() => onStepClick(s.id)}
-            className={`min-h-[44px] px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap ${
+            className={`min-h-[44px] px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
               active
-                ? 'bg-brand-600 text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed'
+                ? 'btn-3d-primary text-white'
+                : 'text-slate-600 hover:bg-sky-50/70 disabled:opacity-40 disabled:cursor-not-allowed'
             }`}
           >
             {s.icon}

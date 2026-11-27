@@ -6,14 +6,19 @@ import { useAppStore } from '../store';
 import { confirmAction } from '../store/useConfirmStore';
 import { usePairingShare } from '../hooks/usePairingShare';
 import { usePermissions } from '../hooks/usePermissions';
-import { Team, Person } from '../types';
+import { Team, Person, BoatDefinition } from '../types';
 import { PairingTeamCard } from './pairing/PairingTeamCard';
 import { PairingShareModal } from './pairing/PairingShareModal';
 import { PairingAddMemberModal } from './pairing/PairingAddMemberModal';
 import { PairingPrintView } from './pairing/PairingPrintView';
 import { ParticipantContactSheet } from './session/ParticipantContactSheet';
 
-export const PairingBoard: React.FC = () => {
+interface PairingBoardProps {
+  effectivePeople?: Person[];
+  boatDefs?: BoatDefinition[];
+}
+
+export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boatDefs }) => {
   const navigate = useNavigate();
   const {
     activeClub, sessions, histories, futures, people, reorderSessionMembers, swapMembers,
@@ -31,7 +36,7 @@ export const PairingBoard: React.FC = () => {
   const session = activeClub ? sessions[activeClub] : undefined;
   const history = activeClub ? histories[activeClub] : undefined;
   const future = activeClub ? futures[activeClub] : undefined;
-  const boatDefinitions = (activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined) || [];
+  const boatDefinitions = boatDefs && boatDefs.length > 0 ? boatDefs : ((activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined) || []);
   const boatLabels: Record<string, string> = Object.fromEntries(boatDefinitions.map((d) => [d.id, d.label]));
 
   const { createShareUrl } = usePairingShare({
@@ -54,7 +59,7 @@ export const PairingBoard: React.FC = () => {
 
   const handleRemix = async () => {
     const ok = await confirmAction({ title: 'ערבוב שיבוץ מחדש', message: 'השיבוץ הנוכחי יוחלף בשיבוץ חדש. להמשיך?', confirmLabel: 'ערבב מחדש' });
-    if (ok) runPairing();
+    if (ok) runPairing(effectivePeople && effectivePeople.length > 0 ? effectivePeople : undefined, boatDefinitions.length > 0 ? boatDefinitions : undefined);
   };
 
   const handleDeleteWithAnim = (id: string, action: () => void) => {
@@ -103,7 +108,7 @@ export const PairingBoard: React.FC = () => {
   const inventoryStatus = boatDefinitions.map((def) => ({
     ...def, used: session.teams.filter((t) => t.boatType === def.id).length, total: session.inventory[def.id] || 0,
   }));
-  const allClubPeople = people.filter((p) => p.clubId === activeClub);
+  const allClubPeople = effectivePeople && effectivePeople.length > 0 ? effectivePeople : people.filter((p) => p.clubId === activeClub);
   const assignments = new Map<string, string>();
   session.teams.forEach((t, idx) => t.members.forEach((m) => assignments.set(m.id, `סירה ${idx + 1}`)));
 

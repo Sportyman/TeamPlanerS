@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { StitchSeaBackdrop } from './StitchSeaBackdrop';
 import { SeaThumbSlider } from './SeaThumbSlider';
 import { MarinaWeatherCard } from '../weather/MarinaWeatherCard';
@@ -29,7 +29,11 @@ const SplashSeaBackdropAndContent: React.FC = () => (
 export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({ isSplitting, onUnlock }) => {
   const [dragProgress, setDragProgress] = useState(0);
 
-  const previewSplitPx = Math.round(dragProgress * 18);
+  useEffect(() => {
+    if (!isSplitting) setDragProgress(0);
+  }, [isSplitting]);
+
+  const previewSplitPx = Math.round(dragProgress * 20);
   const leftTransform = isSplitting
     ? 'translateX(-106%) rotate(-1.5deg)'
     : `translateX(${-previewSplitPx}px)`;
@@ -49,9 +53,9 @@ export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({ isSplitt
         style={{
           clipPath: 'inset(0 50% 0 0)',
           transform: leftTransform,
-          opacity: isSplitting ? 0.12 : 1,
+          opacity: isSplitting ? 0.1 : 1,
           transition: isSplitting
-            ? 'transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 620ms ease'
+            ? 'transform 660ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, opacity 620ms ease 80ms'
             : 'transform 120ms ease-out',
         }}
       >
@@ -64,30 +68,30 @@ export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({ isSplitt
         style={{
           clipPath: 'inset(0 0 0 50%)',
           transform: rightTransform,
-          opacity: isSplitting ? 0.12 : 1,
+          opacity: isSplitting ? 0.1 : 1,
           transition: isSplitting
-            ? 'transform 680ms cubic-bezier(0.22, 1, 0.36, 1), opacity 620ms ease'
+            ? 'transform 660ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, opacity 620ms ease 80ms'
             : 'transform 120ms ease-out',
         }}
       >
         <SplashSeaBackdropAndContent />
       </div>
 
-      {/* Center slicing sea-foam beam & whitewater trail behind moving wheelchair */}
+      {/* Center slicing sea-foam beam trailing the wheelchair */}
       {(dragProgress > 0.05 || isSplitting) && (
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-12 flex justify-center"
+          className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-16 flex justify-center"
           style={{
-            opacity: isSplitting ? 0.9 : dragProgress * 0.55,
-            transition: 'opacity 300ms ease',
+            opacity: isSplitting ? 0.95 : dragProgress * 0.65,
+            transition: 'opacity 280ms ease',
           }}
         >
-          <div className="w-1.5 h-full bg-gradient-to-t from-white via-sky-200/80 to-transparent blur-[1px]" />
+          <div className="w-2 h-full bg-gradient-to-t from-white via-sky-200/85 to-transparent blur-[1px]" />
         </div>
       )}
 
-      {/* Center-bottom driving wheelchair slider */}
+      {/* Center-bottom top-down wheelchair slider */}
       <div className="absolute inset-x-0 bottom-0 z-30 pb-6 safe-area-bottom flex justify-center pointer-events-auto">
         <SeaThumbSlider
           onUnlock={onUnlock}

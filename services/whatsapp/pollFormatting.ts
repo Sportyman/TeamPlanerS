@@ -52,6 +52,18 @@ export const getPollColorToken = (pollId: string, customColorId?: string): PollC
 
 const ROLE_PRIORITY: Record<Role, number> = { [Role.INSTRUCTOR]: 4, [Role.VOLUNTEER]: 3, [Role.MEMBER]: 2, [Role.GUEST]: 1, [Role.UNASSIGNED]: 0 };
 
+const escapeRegex = (val: string): string => val.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const matchesKeyword = (normalizedOption: string, rawKeyword: string): boolean => {
+  const kw = rawKeyword.trim().toLowerCase();
+  if (!kw) return false;
+  if (kw.length <= 2) {
+    const boundary = new RegExp(`(?:^|[\\s,./\\-:;!?()"'״׳])${escapeRegex(kw)}(?:$|[\\s,./\\-:;!?()"'״׳])`);
+    return boundary.test(normalizedOption);
+  }
+  return normalizedOption.includes(kw);
+};
+
 export const classifyOption = (
   optionText: string,
   rules: KeywordRule[] = DEFAULT_KEYWORD_RULES
@@ -60,19 +72,13 @@ export const classifyOption = (
   if (!normalized) return { intent: 'UNVOTED' };
 
   const sortedRules = [...rules].sort((a, b) => b.keyword.length - a.keyword.length);
-  const declining = sortedRules.find(
-    (r) => r.intent === 'DECLINING' && normalized.includes(r.keyword.trim().toLowerCase())
-  );
+  const declining = sortedRules.find((r) => r.intent === 'DECLINING' && matchesKeyword(normalized, r.keyword));
   if (declining) return { intent: 'DECLINING' };
 
-  const maybe = sortedRules.find(
-    (r) => r.intent === 'MAYBE' && normalized.includes(r.keyword.trim().toLowerCase())
-  );
+  const maybe = sortedRules.find((r) => r.intent === 'MAYBE' && matchesKeyword(normalized, r.keyword));
   if (maybe) return { intent: 'MAYBE' };
 
-  const matchedAttending = sortedRules.filter(
-    (r) => r.intent === 'ATTENDING' && normalized.includes(r.keyword.trim().toLowerCase())
-  );
+  const matchedAttending = sortedRules.filter((r) => r.intent === 'ATTENDING' && matchesKeyword(normalized, r.keyword));
   if (matchedAttending.length === 0) return { intent: 'MAYBE' };
 
   let detectedRole: Role | undefined;
@@ -101,6 +107,7 @@ export const classifySelectedOptions = (
 ): PollOptionClassification => {
   if (!selectedOptions || selectedOptions.length === 0) return { intent: 'UNVOTED' };
   const results = selectedOptions.map((opt) => classifyOption(opt, rules));
+  if (results.some((r) => r.intent === 'DECLINING')) return { intent: 'DECLINING' };
   const attendingList = results.filter((r) => r.intent === 'ATTENDING');
   if (attendingList.length === 0) {
     return results.find((r) => r.intent === 'MAYBE') || results[0];

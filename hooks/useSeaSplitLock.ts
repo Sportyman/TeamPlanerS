@@ -1,32 +1,26 @@
 import { useCallback, useEffect, useState } from 'react';
 
-const LOCK_STORAGE_KEY = 'etgarim_sea_unlock_at';
-const SESSION_OPEN_KEY = 'etgarim_sea_session_open';
-const UNLOCK_TTL_MS = 5 * 60 * 60 * 1000;
+const LEGACY_LOCK_KEY = 'etgarim_sea_unlock_at';
+const LEGACY_SESSION_KEY = 'etgarim_sea_session_open';
 
 const isBypassHashRoute = (): boolean => {
   const hash = window.location.hash || '';
   return hash.startsWith('#/join/') || hash.startsWith('#/share');
 };
 
-const readInitialUnlocked = (): boolean => {
-  if (isBypassHashRoute()) return true;
-  try {
-    const raw = localStorage.getItem(LOCK_STORAGE_KEY);
-    if (!raw) return false;
-    const ts = Number(raw);
-    if (!Number.isFinite(ts)) return false;
-    const withinWindow = Date.now() - ts < UNLOCK_TTL_MS;
-    const sessionAlive = sessionStorage.getItem(SESSION_OPEN_KEY) === '1';
-    return withinWindow || sessionAlive;
-  } catch {
-    return false;
-  }
-};
-
+// Testing mode: do not persist or remember prior unlocks across opens/reloads
 export const useSeaSplitLock = () => {
-  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => readInitialUnlocked());
+  const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isBypassHashRoute());
   const [isSplitting, setIsSplitting] = useState(false);
+
+  useEffect(() => {
+    try {
+      localStorage.removeItem(LEGACY_LOCK_KEY);
+      sessionStorage.removeItem(LEGACY_SESSION_KEY);
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
 
   useEffect(() => {
     const onHash = () => {
@@ -35,33 +29,31 @@ export const useSeaSplitLock = () => {
         setIsSplitting(false);
       }
     };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && !isBypassHashRoute()) {
+        setIsSplitting(false);
+        setIsUnlocked(false);
+      }
+    };
     window.addEventListener('hashchange', onHash);
-    return () => window.removeEventListener('hashchange', onHash);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      window.removeEventListener('hashchange', onHash);
+      window.removeEventListener('pageshow', onPageShow);
+    };
   }, []);
 
   const unlock = useCallback(() => {
     if (isUnlocked || isSplitting) return;
-    try {
-      localStorage.setItem(LOCK_STORAGE_KEY, String(Date.now()));
-      sessionStorage.setItem(SESSION_OPEN_KEY, '1');
-    } catch {
-      // Ignore storage failures
-    }
     setIsSplitting(true);
     const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
     window.setTimeout(() => {
       setIsUnlocked(true);
       setIsSplitting(false);
-    }, reduced ? 120 : 720);
+    }, reduced ? 120 : 760);
   }, [isUnlocked, isSplitting]);
 
   const lockNow = useCallback(() => {
-    try {
-      localStorage.removeItem(LOCK_STORAGE_KEY);
-      sessionStorage.removeItem(SESSION_OPEN_KEY);
-    } catch {
-      // Ignore storage failures
-    }
     setIsSplitting(false);
     setIsUnlocked(false);
   }, []);
