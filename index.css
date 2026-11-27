@@ -11,11 +11,48 @@
 
 html, body {
   font-family: 'Assistant', system-ui, -apple-system, sans-serif;
-  background-color: #FAFCFF;
+  background-color: #F4F8FC;
+  color: #0F172A;
 }
 
 .safe-area-top { padding-top: var(--sat); }
 .safe-area-bottom { padding-bottom: var(--sab); }
+
+@layer components {
+  .surface-3d {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F7FBFF 100%);
+    border: 1px solid #D9E8F6;
+    border-bottom-width: 4px;
+    border-bottom-color: #BDD7EE;
+    box-shadow: 0 10px 26px -14px rgba(12, 74, 110, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  }
+
+  .tile-3d {
+    background: linear-gradient(180deg, #FFFFFF 0%, #F2F8FE 100%);
+    border: 1px solid #D7E8F7;
+    border-bottom-width: 4px;
+    border-bottom-color: #B4D2EC;
+    box-shadow: 0 10px 20px -12px rgba(12, 74, 110, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    transition: transform 150ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 150ms ease;
+  }
+
+  .tile-3d:active {
+    transform: translateY(2px);
+    box-shadow: 0 4px 10px -8px rgba(12, 74, 110, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .btn-3d-primary {
+    background: linear-gradient(180deg, #0EA5E9 0%, #0284C7 100%);
+    border: 1px solid #0284C7;
+    border-bottom-width: 4px;
+    border-bottom-color: #075985;
+    box-shadow: 0 10px 22px -10px rgba(2, 132, 199, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: transform 140ms cubic-bezier(0.16, 1, 0.3, 1), filter 140ms ease;
+  }
+
+  .btn-3d-primary:hover { filter: brightness(1.03); }
+  .btn-3d-primary:active { transform: translateY(2px); }
+}
 
 @keyframes gentleSail {
   0%, 100% { transform: translateY(0px) rotate(0deg); }

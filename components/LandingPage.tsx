@@ -1,12 +1,12 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Loader2, Menu, Shield, User } from 'lucide-react';
+import { Menu, Shield, User } from 'lucide-react';
 import { useAuthorizedHome } from '../hooks/useAuthorizedHome';
 import { MarinaWeatherCard } from './weather/MarinaWeatherCard';
 import { HomeLoginPanel } from './home/HomeLoginPanel';
 import { ScopedClubsSection } from './home/ScopedClubsSection';
 import { HomeMenuDrawer } from './home/HomeMenuDrawer';
-import { APP_VERSION } from '../config/version';
+import { BrandHeaderLink } from './common/BrandHeaderLink';
 
 interface LandingPageProps {
   onLockSplash?: () => void;
@@ -24,23 +24,24 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
     ? `${userProfile.firstName} ${userProfile.lastName || ''}`.trim()
     : (user?.email?.split('@')[0] || '');
 
+  const isClubsLoading = !authInitialized || Boolean(user && isLoadingResources);
+
   return (
-    <div className="min-h-screen bg-[#FAFCFF] flex flex-col">
-      <header className="sticky top-0 z-30 h-14 bg-white/85 backdrop-blur-md border-b border-slate-200/80 safe-area-top">
+    <div className="min-h-screen bg-[#F4F8FC] flex flex-col">
+      <header className="sticky top-0 z-30 h-14 bg-white/90 backdrop-blur-md border-b border-sky-100 safe-area-top">
         <div className="max-w-6xl mx-auto h-full px-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex items-center gap-2 min-w-0">
             {user && (
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
                 aria-label="תפריט ראשי"
-                className="min-h-[44px] min-w-[44px] -mr-2 rounded-xl text-slate-700 hover:bg-sky-50 flex items-center justify-center shrink-0 transition-colors"
+                className="min-h-[44px] min-w-[44px] -mr-1 rounded-xl text-slate-700 hover:bg-sky-50 flex items-center justify-center shrink-0 transition-colors"
               >
-                <Menu size={24} />
+                <Menu size={23} />
               </button>
             )}
-            <img src="/assets/etgarim-logo.png" alt="אתגרים" className="w-8 h-8 object-contain shrink-0" />
-            <span className="font-extrabold text-base text-slate-900 truncate">אתגרים · שיבוץ חכם</span>
+            <BrandHeaderLink onBeforeNavigate={() => setMenuOpen(false)} />
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -48,7 +49,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
               <button
                 type="button"
                 onClick={() => navigate('/super-admin')}
-                className="min-h-[44px] px-3 rounded-xl text-xs font-bold text-slate-700 hover:bg-sky-50 flex items-center gap-1.5 whitespace-nowrap"
+                className="min-h-[44px] px-3 rounded-xl tile-3d text-xs font-bold text-slate-700 flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Shield size={16} className="text-brand-600" />
                 <span className="hidden sm:inline">ניהול מערכת</span>
@@ -59,14 +60,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
-                className="min-h-[44px] px-2 rounded-xl flex items-center gap-2 hover:bg-slate-100 transition-colors"
+                className="min-h-[44px] px-2 rounded-xl flex items-center gap-2 hover:bg-sky-50/70 transition-colors"
                 aria-label="פרטי חשבון"
               >
                 <span className="hidden sm:inline text-xs font-bold text-slate-700 truncate max-w-[140px]">
                   {displayName}
                 </span>
                 {user.photoURL ? (
-                  <img src={user.photoURL} alt={displayName} className="w-8 h-8 rounded-full border border-slate-200" />
+                  <img src={user.photoURL} alt={displayName} className="w-8 h-8 rounded-full border border-sky-200" />
                 ) : (
                   <span className="w-8 h-8 rounded-full bg-sky-100 text-brand-700 flex items-center justify-center">
                     <User size={16} />
@@ -81,11 +82,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-6 sm:py-8 space-y-6">
         <MarinaWeatherCard variant="compact" />
 
-        {!authInitialized || (user && isLoadingResources) ? (
-          <div className="py-16 flex flex-col items-center justify-center gap-3 text-slate-500">
-            <Loader2 size={32} className="animate-spin text-brand-600" />
-            <span className="text-sm font-semibold">טוען הרשאות וחוגים...</span>
-          </div>
+        {isClubsLoading ? (
+          <ScopedClubsSection
+            authorizedClubs={[]}
+            pendingMemberships={[]}
+            isLoading
+            onSelectClub={handleSelectClub}
+            onOpenManage={handleOpenClubManage}
+            onOpenStatus={() => navigate('/registration-status')}
+          />
         ) : !user ? (
           <div className="max-w-lg mx-auto pt-2">
             <HomeLoginPanel onGoogleLogin={loginWithGoogle} errorMessage={authError} />
@@ -112,8 +117,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
         )}
       </main>
 
-      <footer className="py-5 text-center text-xs font-semibold text-slate-400" dir="ltr">
-        אתגרים · TeamPlaner v{APP_VERSION}
+      <footer className="py-5 text-center text-xs font-semibold text-slate-400">
+        עמותת אתגרים
       </footer>
 
       {user && (

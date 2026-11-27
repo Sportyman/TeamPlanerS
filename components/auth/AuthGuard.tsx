@@ -17,7 +17,10 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
   requiredLevel = AccessLevel.STAFF,
   requireProfile = true,
 }) => {
-  const { user, userProfile, activeClub, memberships, accessGrants, clubs, isLoadingResources, setActiveClub } = useAppStore();
+  const {
+    user, userProfile, activeClub, memberships, accessGrants, clubs,
+    _hasHydrated, authInitialized, isLoadingResources, setActiveClub,
+  } = useAppStore();
   const { level, isSuperAdmin } = usePermissions();
   const location = useLocation();
 
@@ -48,12 +51,12 @@ export const AuthGuard: React.FC<AuthGuardProps> = ({
     }
   }, [user, isLoadingResources, activeClub, requiredLevel, visibility, setActiveClub]);
 
-  if (!user) {
-    return <Navigate to="/login" state={{ from: location }} replace />;
+  if (!_hasHydrated || !authInitialized || isLoadingResources) {
+    return <LoadingScreen message="טוען הרשאות..." />;
   }
 
-  if (isLoadingResources) {
-    return <LoadingScreen message="מאמת פרופיל והרשאות מול השרת..." />;
+  if (!user) {
+    return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
   if (isSuperAdmin) {

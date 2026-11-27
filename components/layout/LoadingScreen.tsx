@@ -1,12 +1,11 @@
 import React from 'react';
 import { Loader2 } from 'lucide-react';
 
-export const LoadingScreen: React.FC<{ message?: string }> = ({ message = 'טוען נתונים מהענן...' }) => (
-  <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-4 bg-[#FAFCFF] px-4">
-    <Loader2 size={44} className="text-brand-600 animate-spin" />
-    <div className="text-center">
-      <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">{message}</h2>
-      <p className="text-slate-500 text-sm mt-1">אנחנו מוודאים שהמידע שלך מעודכן</p>
+export const LoadingScreen: React.FC<{ message?: string }> = ({ message = 'טוען נתונים...' }) => (
+  <div className="min-h-[50vh] flex flex-col items-center justify-center gap-3 bg-[#F4F8FC] px-4">
+    <div className="w-12 h-12 rounded-2xl tile-3d flex items-center justify-center text-brand-600">
+      <Loader2 size={24} className="animate-spin" />
     </div>
+    <p className="text-sm font-bold text-slate-600">{message}</p>
   </div>
 );

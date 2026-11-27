@@ -52,7 +52,7 @@ export const useSeaSplitLock = () => {
     window.setTimeout(() => {
       setIsUnlocked(true);
       setIsSplitting(false);
-    }, reduced ? 120 : 620);
+    }, reduced ? 120 : 720);
   }, [isUnlocked, isSplitting]);
 
   const lockNow = useCallback(() => {

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Compass, Lock, LogOut, Shield, UserCheck, Waves, X } from 'lucide-react';
 import { ScopedClubEntry } from '../../services/auth/clubVisibilityService';
-import { APP_VERSION } from '../../config/version';
+import { BrandHeaderLink } from '../common/BrandHeaderLink';
 
 interface HomeMenuDrawerProps {
   isOpen: boolean;
@@ -25,12 +25,9 @@ export const HomeMenuDrawer: React.FC<HomeMenuDrawerProps> = ({
   return (
     <div className="fixed inset-0 z-[80] flex justify-start" role="dialog" aria-modal="true" aria-label="תפריט ראשי">
       <div className="fixed inset-0 bg-slate-900/40 backdrop-blur-sm" onClick={onClose} />
-      <aside className="relative z-10 w-80 max-w-[85vw] h-full bg-white shadow-2xl border-l border-slate-200 flex flex-col safe-area-top safe-area-bottom">
-        <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3 bg-[#F4F8FC]">
-          <div className="min-w-0 text-right">
-            <div className="text-sm font-extrabold text-slate-900 truncate">{displayName}</div>
-            {tierLabel && <div className="text-xs font-semibold text-brand-700 truncate">{tierLabel}</div>}
-          </div>
+      <aside className="relative z-10 w-80 max-w-[85vw] h-full bg-white shadow-2xl border-l border-sky-100 flex flex-col safe-area-top safe-area-bottom">
+        <div className="px-4 py-3.5 border-b border-sky-100 flex items-center justify-between gap-2 bg-[#F4F8FC]">
+          <BrandHeaderLink subtitle={tierLabel || displayName} onBeforeNavigate={onClose} />
           <button
             type="button"
             onClick={onClose}
@@ -100,7 +97,7 @@ export const HomeMenuDrawer: React.FC<HomeMenuDrawerProps> = ({
           </Link>
         </nav>
 
-        <div className="p-3 border-t border-slate-200 bg-slate-50 space-y-2">
+        <div className="p-3 border-t border-sky-100 bg-[#F4F8FC]">
           <button
             type="button"
             onClick={() => { onClose(); onLogout(); }}
@@ -109,9 +106,6 @@ export const HomeMenuDrawer: React.FC<HomeMenuDrawerProps> = ({
             <LogOut size={18} />
             <span>התנתקות</span>
           </button>
-          <div className="text-center text-[11px] font-semibold text-slate-400" dir="ltr">
-            אתגרים · v{APP_VERSION}
-          </div>
         </div>
       </aside>
     </div>

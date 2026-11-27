@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../../store';
 import { saveUserProfile } from '../../services/profileService';
@@ -10,6 +9,7 @@ import { usePermissions } from '../../hooks/usePermissions';
 import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 import { ProfileFormFields } from './ProfileFormFields';
 import { confirmAction } from '../../store/useConfirmStore';
+import { BrandHeaderLink } from '../common/BrandHeaderLink';
 
 export const ProfileSetup: React.FC = () => {
   const { user, userProfile, memberships, clubs, clubSettings, activeClub, setUserProfile, logout, refreshMemberships, pendingInvite, setPendingInvite, setActiveClub } = useAppStore();
@@ -36,7 +36,6 @@ export const ProfileSetup: React.FC = () => {
   const [primaryPhone, setPrimaryPhone] = useState(userProfile?.primaryPhone || '');
   const [medicalNotes, setMedicalNotes] = useState(userProfile?.medicalNotes || '');
   const [isSkipper, setIsSkipper] = useState(userProfile?.isSkipper || false);
-  
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -51,19 +50,18 @@ export const ProfileSetup: React.FC = () => {
       setMedicalNotes(userProfile.medicalNotes || '');
       setIsSkipper(Boolean(userProfile.isSkipper));
       if (userProfile.firstName && userProfile.lastName && !pendingInvite && searchParams.get('edit') !== 'true') {
-        navigate(isSuperAdmin || memberships.some(m => m.status === 'ACTIVE') ? '/app' : '/', { replace: true });
+        navigate(isSuperAdmin || memberships.some((m) => m.status === 'ACTIVE') ? '/app' : '/', { replace: true });
       }
     }
   }, [userProfile, pendingInvite, searchParams, isSuperAdmin, memberships, navigate, user]);
 
-  // Persistence: If refresh happens, restore invite from URL token
   useEffect(() => {
     const restoreInvite = async () => {
-        const inviteToken = searchParams.get('invite');
-        if (inviteToken && !pendingInvite) {
-            const invite = await validateInviteToken(inviteToken);
-            if (invite) setPendingInvite(invite);
-        }
+      const inviteToken = searchParams.get('invite');
+      if (inviteToken && !pendingInvite) {
+        const invite = await validateInviteToken(inviteToken);
+        if (invite) setPendingInvite(invite);
+      }
     };
     restoreInvite();
   }, [searchParams, pendingInvite]);
@@ -71,7 +69,6 @@ export const ProfileSetup: React.FC = () => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user) return;
-    
     setLoading(true);
     setError(null);
 
@@ -89,93 +86,90 @@ export const ProfileSetup: React.FC = () => {
       medicalNotes,
       certifications: userProfile?.certifications || [],
       isSkipper,
-      joinedSystemDate: userProfile?.joinedSystemDate || new Date().toISOString()
+      joinedSystemDate: userProfile?.joinedSystemDate || new Date().toISOString(),
     };
 
     try {
-      // 1. Save the profile first (Authority)
       await saveUserProfile(newProfile);
       setUserProfile(newProfile);
-
-      // 2. Handle Invitation Flow (if exists)
       if (pendingInvite) {
-          await completeInviteFlow(user, newProfile, pendingInvite);
-          setActiveClub(pendingInvite.clubId);
-          setPendingInvite(null); // Clear context after success
+        await completeInviteFlow(user, newProfile, pendingInvite);
+        setActiveClub(pendingInvite.clubId);
+        setPendingInvite(null);
       }
-
-      // 3. Refresh memberships in store
       await refreshMemberships();
-
-      // 4. Navigate to correct landing
-      if (isSuperAdmin) {
-          navigate('/app');
-      } else if (pendingInvite || memberships.length > 0) {
-          navigate('/registration-status');
-      } else {
-          navigate('/');
-      }
-
-    } catch (err: any) {
-      console.error("Profile Setup Error:", err);
-      setError("שגיאה בשמירה. נסה שנית.");
+      if (isSuperAdmin) navigate('/app');
+      else if (pendingInvite || memberships.length > 0) navigate('/registration-status');
+      else navigate('/');
+    } catch {
+      setError('שגיאה בשמירה. נסה שנית.');
     } finally {
       setLoading(false);
     }
   };
 
   const handleSwitchAccount = async () => {
-      const ok = await confirmAction({
-          title: 'החלפת משתמש',
-          message: 'האם להתנתק ולהחליף משתמש?',
-          confirmLabel: 'החלף משתמש',
-      });
-      if (ok) {
-          await logout();
-          navigate('/login');
-      }
+    const ok = await confirmAction({
+      title: 'החלפת משתמש',
+      message: 'האם להתנתק ולהחליף משתמש?',
+      confirmLabel: 'החלף משתמש',
+    });
+    if (ok) {
+      await logout();
+      navigate('/login');
+    }
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center py-8 px-4">
-      <div className="max-w-2xl w-full bg-white rounded-3xl shadow-xl overflow-hidden border border-slate-100">
-        <div className="p-8 bg-brand-600 text-white relative">
-            <div className="flex justify-between items-start mb-4">
-                <div className="w-12 h-12 bg-white/20 rounded-xl flex items-center justify-center backdrop-blur-md"><UserCircle2 size={32} /></div>
-                <button onClick={handleSwitchAccount} className="bg-white/10 hover:bg-white/20 px-3 py-1.5 rounded-lg text-xs font-bold transition-all border border-white/20 flex items-center gap-2"><LogOut size={14} /> החלף משתמש</button>
-            </div>
-            <h1 className="text-3xl font-black mb-1">פרופיל אישי</h1>
-            <p className="opacity-80 text-sm font-medium">אנא מלא את פרטיך להשלמת הרישום</p>
-            {user?.photoURL && <img src={user.photoURL} className="w-20 h-20 rounded-2xl border-4 border-white absolute -bottom-10 left-8 shadow-xl" alt="Profile" />}
-        </div>
+    <div className="min-h-screen bg-[#F4F8FC] flex flex-col">
+      <header className="sticky top-0 z-30 h-14 bg-white/90 backdrop-blur-md border-b border-sky-100 px-4 flex items-center justify-between">
+        <BrandHeaderLink />
+        <button onClick={handleSwitchAccount} className="min-h-[44px] px-3 rounded-xl text-xs font-bold text-slate-600 hover:text-red-600 flex items-center gap-1.5">
+          <LogOut size={14} /> <span>החלף משתמש</span>
+        </button>
+      </header>
 
-        <form onSubmit={handleSubmit} className="p-8 pt-16 space-y-6">
-            <ProfileFormFields 
-                firstName={firstName} setFirstName={setFirstName}
-                lastName={lastName} setLastName={setLastName}
-                contactEmail={contactEmail} setContactEmail={setContactEmail}
-                gender={gender} setGender={setGender}
-                primaryPhone={primaryPhone} setPrimaryPhone={setPrimaryPhone}
-                isSkipper={isSkipper} setIsSkipper={setIsSkipper}
-                showSkipperField={showSkipperField}
+      <div className="flex-1 flex flex-col items-center py-6 px-4">
+        <div className="max-w-2xl w-full surface-3d rounded-3xl overflow-hidden">
+          <div className="p-6 sm:p-8 bg-gradient-to-b from-sky-500 to-brand-700 text-white relative">
+            <div className="flex items-center gap-3 mb-2">
+              <div className="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center"><UserCircle2 size={26} /></div>
+              <div>
+                <h1 className="text-2xl font-extrabold">פרופיל אישי</h1>
+                <p className="text-sky-100 text-sm font-medium">אנא מלא את פרטיך להשלמת הרישום</p>
+              </div>
+            </div>
+            {user?.photoURL && <img src={user.photoURL} className="w-16 h-16 rounded-2xl border-4 border-white absolute -bottom-8 left-6 shadow-lg" alt="פרופיל" />}
+          </div>
+
+          <form onSubmit={handleSubmit} className="p-6 sm:p-8 pt-12 space-y-5">
+            <ProfileFormFields
+              firstName={firstName} setFirstName={setFirstName}
+              lastName={lastName} setLastName={setLastName}
+              contactEmail={contactEmail} setContactEmail={setContactEmail}
+              gender={gender} setGender={setGender}
+              primaryPhone={primaryPhone} setPrimaryPhone={setPrimaryPhone}
+              isSkipper={isSkipper} setIsSkipper={setIsSkipper}
+              showSkipperField={showSkipperField}
             />
 
             <div className="text-right">
-                <label className="block text-sm font-bold text-slate-700 mb-1 text-right">תאריך לידה <Calendar size={16} className="inline mr-1" /></label>
-                <input required type="date" value={birthDate} onChange={e => setBirthDate(e.target.value)} className="w-full border rounded-xl p-3 outline-none text-right focus:border-brand-500" />
+              <label className="block text-sm font-bold text-slate-700 mb-1 text-right">תאריך לידה <Calendar size={16} className="inline mr-1" /></label>
+              <input required type="date" value={birthDate} onChange={(e) => setBirthDate(e.target.value)} className="w-full border border-sky-200 rounded-xl p-3 outline-none text-right focus:border-brand-500 bg-white" />
             </div>
 
             <div className="text-right">
-                <label className="block text-sm font-bold text-slate-700 mb-1 text-right">הערות רפואיות</label>
-                <textarea value={medicalNotes} onChange={e => setMedicalNotes(e.target.value)} className="w-full border rounded-xl p-3 outline-none text-right focus:border-brand-500 h-24" placeholder="רגישויות, מוגבלויות או כל דבר שחשוב שצוות האימון ידע..." />
+              <label className="block text-sm font-bold text-slate-700 mb-1 text-right">הערות רפואיות</label>
+              <textarea value={medicalNotes} onChange={(e) => setMedicalNotes(e.target.value)} className="w-full border border-sky-200 rounded-xl p-3 outline-none text-right focus:border-brand-500 h-24 bg-white" placeholder="רגישויות, מוגבלויות או כל דבר שחשוב שצוות האימון ידע..." />
             </div>
 
             {error && <div className="text-red-600 text-sm font-bold text-center">{error}</div>}
 
-            <button type="submit" disabled={loading} className="w-full bg-brand-600 hover:bg-brand-700 text-white font-black py-4 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50">
-                {loading ? 'שומר...' : <><Save size={20} /> שמור וסיים</>}
+            <button type="submit" disabled={loading} className="w-full min-h-[48px] btn-3d-primary text-white font-extrabold rounded-2xl flex items-center justify-center gap-2 disabled:opacity-50">
+              {loading ? 'שומר...' : <><Save size={20} /> שמור וסיים</>}
             </button>
-        </form>
+          </form>
+        </div>
       </div>
     </div>
   );

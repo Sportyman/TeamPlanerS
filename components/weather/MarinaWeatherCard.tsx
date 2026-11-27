@@ -13,11 +13,15 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({ variant = 
   if (isLoading && !weather) {
     return (
       <div
-        className={`w-full rounded-3xl border border-sky-200/70 bg-white/80 backdrop-blur-md px-4 py-3.5 text-center text-xs font-semibold text-slate-500 ${
-          isSplash ? 'max-w-sm mx-auto shadow-sm' : ''
-        }`}
+        className={`w-full space-y-2.5 ${isSplash ? 'max-w-md mx-auto' : ''}`}
+        aria-label="טוען מדדי מרינה תל אביב"
       >
-        טוען מדדי ים ומזג אוויר · מרינה תל אביב...
+        <div className="h-5 w-44 rounded-lg bg-sky-100/80 animate-pulse mx-auto" />
+        <div className="grid grid-cols-3 gap-2.5">
+          {[0, 1, 2].map((i) => (
+            <div key={i} className="h-24 rounded-2xl tile-3d animate-pulse" />
+          ))}
+        </div>
       </div>
     );
   }
@@ -25,11 +29,11 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({ variant = 
   if (error && !weather) {
     return (
       <div
-        className={`w-full rounded-3xl border border-slate-200 bg-white/85 backdrop-blur-md px-4 py-3 flex items-center justify-between gap-3 text-xs ${
-          isSplash ? 'max-w-sm mx-auto' : ''
+        className={`w-full rounded-2xl surface-3d px-4 py-3 flex items-center justify-between gap-3 text-xs ${
+          isSplash ? 'max-w-md mx-auto' : ''
         }`}
       >
-        <span className="font-semibold text-slate-600">מרינה תל אביב · לא ניתן לטעון תחזית כרגע</span>
+        <span className="font-bold text-slate-700">מרינה תל אביב · לא ניתן לטעון תחזית כרגע</span>
         <button
           type="button"
           onClick={refresh}
@@ -47,72 +51,74 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({ variant = 
   return (
     <section
       aria-label="תחזית מרינה תל אביב"
-      className={`w-full rounded-3xl border border-sky-200/80 bg-white/85 backdrop-blur-md shadow-[0_10px_30px_-14px_rgba(14,165,233,0.28)] ${
-        isSplash ? 'max-w-md mx-auto px-4 py-3.5' : 'px-4 py-3'
-      }`}
+      className={`w-full space-y-2.5 ${isSplash ? 'max-w-md mx-auto' : ''}`}
     >
-      <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200/70">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="w-8 h-8 rounded-xl bg-sky-100 text-brand-700 flex items-center justify-center shrink-0">
-            <Waves size={17} />
-          </span>
-          <div className="min-w-0 text-right">
-            <div className="text-sm font-extrabold text-slate-900 truncate">{weather.stationName}</div>
-            <div className="text-xs text-slate-500 font-medium tabular-nums truncate">
-              {weather.weatherLabel} · עדכון {weather.observedHour}
-            </div>
-          </div>
+      <div className="flex items-center justify-between gap-2 px-1">
+        <div className="min-w-0 text-right">
+          <h2 className="text-sm font-extrabold text-slate-900 truncate">{weather.stationName}</h2>
+          <p className="text-xs font-semibold text-slate-500 tabular-nums truncate">
+            {weather.weatherLabel} · עדכון {weather.observedHour}
+          </p>
         </div>
         <button
           type="button"
           onClick={refresh}
           disabled={isLoading}
           aria-label="רענן מזג אוויר"
-          className="min-h-[44px] min-w-[44px] rounded-xl text-slate-500 hover:text-brand-700 hover:bg-sky-50 flex items-center justify-center transition-colors shrink-0"
+          className="min-h-[44px] min-w-[44px] rounded-xl tile-3d text-slate-600 hover:text-brand-700 flex items-center justify-center shrink-0"
         >
-          <RefreshCw size={16} className={isLoading ? 'animate-spin' : ''} />
+          <RefreshCw size={16} className={isLoading ? 'animate-spin text-brand-600' : ''} />
         </button>
       </div>
 
-      <div className="grid grid-cols-3 gap-2 pt-2.5 text-center tabular-nums">
-        <div className="py-1 px-1">
-          <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-500">
-            <Wind size={13} className="text-brand-600" />
-            <span>רוח</span>
+      <div className="grid grid-cols-3 gap-2.5 sm:gap-3 text-center tabular-nums">
+        {/* Wind 3D Block */}
+        <div
+          className="rounded-2xl px-2.5 py-3 bg-gradient-to-b from-white via-[#F4F9FF] to-[#E3F0FC] border border-sky-200/90 border-b-[4px] border-b-[#94BEE5] shadow-[0_10px_20px_-10px_rgba(2,132,199,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col items-center justify-between"
+        >
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-sky-400 to-brand-600 text-white shadow-[0_3px_0_#075985] flex items-center justify-center mb-1.5">
+            <Wind size={16} />
           </div>
-          <div className="font-mono text-base font-bold text-slate-900 mt-0.5">
-            {weather.windKnots !== null ? `${weather.windKnots}` : '—'}
-            <span className="font-sans text-[11px] font-semibold text-slate-500 mr-1">קשר</span>
+          <div className="text-[11px] font-bold text-slate-500">רוח</div>
+          <div className="font-mono text-xl font-extrabold text-slate-900 leading-tight mt-0.5">
+            {weather.windKnots !== null ? weather.windKnots : '—'}
+            <span className="font-sans text-[11px] font-bold text-slate-500 mr-1">קשר</span>
           </div>
-          <div className="text-[11px] text-slate-500 flex items-center justify-center gap-1 truncate">
-            <Compass size={11} className="text-slate-400 shrink-0" />
-            <span>{weather.windDirectionHe}</span>
+          <div className="text-[11px] font-semibold text-slate-600 flex items-center justify-center gap-1 mt-1 truncate max-w-full">
+            <Compass size={11} className="text-brand-600 shrink-0" />
+            <span className="truncate">{weather.windDirectionHe}</span>
           </div>
         </div>
 
-        <div className="py-1 px-1 border-x border-slate-200/70">
-          <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-500">
-            <Waves size={13} className="text-sky-600" />
-            <span>גלים</span>
+        {/* Waves 3D Block */}
+        <div
+          className="rounded-2xl px-2.5 py-3 bg-gradient-to-b from-white via-[#F1FBFF] to-[#DFF3FA] border border-cyan-200/90 border-b-[4px] border-b-[#7CC5DF] shadow-[0_10px_20px_-10px_rgba(14,165,233,0.28),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col items-center justify-between"
+        >
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-cyan-400 to-sky-600 text-white shadow-[0_3px_0_#0369A1] flex items-center justify-center mb-1.5">
+            <Waves size={16} />
           </div>
-          <div className="font-mono text-base font-bold text-slate-900 mt-0.5">
-            {weather.waveHeightCm !== null ? `${weather.waveHeightCm}` : '—'}
-            <span className="font-sans text-[11px] font-semibold text-slate-500 mr-1">ס״מ</span>
+          <div className="text-[11px] font-bold text-slate-500">גלים</div>
+          <div className="font-mono text-xl font-extrabold text-slate-900 leading-tight mt-0.5">
+            {weather.waveHeightCm !== null ? weather.waveHeightCm : '—'}
+            <span className="font-sans text-[11px] font-bold text-slate-500 mr-1">ס״מ</span>
           </div>
-          <div className="text-[11px] text-slate-500 truncate">
+          <div className="text-[11px] font-semibold text-slate-600 mt-1 truncate max-w-full">
             {weather.wavePeriodSec !== null ? `מחזור ${weather.wavePeriodSec} שנ׳` : 'מצב ים'}
           </div>
         </div>
 
-        <div className="py-1 px-1">
-          <div className="flex items-center justify-center gap-1 text-[11px] font-semibold text-slate-500">
-            <Thermometer size={13} className="text-orange-500" />
-            <span>טמפ׳</span>
+        {/* Temperature 3D Block */}
+        <div
+          className="rounded-2xl px-2.5 py-3 bg-gradient-to-b from-white via-[#FFF9F2] to-[#FCEBDB] border border-orange-200/90 border-b-[4px] border-b-[#E7AE7B] shadow-[0_10px_20px_-10px_rgba(234,88,12,0.22),inset_0_1px_0_rgba(255,255,255,0.95)] flex flex-col items-center justify-between"
+        >
+          <div className="w-8 h-8 rounded-xl bg-gradient-to-b from-amber-400 to-orange-500 text-white shadow-[0_3px_0_#C2410C] flex items-center justify-center mb-1.5">
+            <Thermometer size={16} />
           </div>
-          <div className="font-mono text-base font-bold text-slate-900 mt-0.5">
+          <div className="text-[11px] font-bold text-slate-500">טמפרטורה</div>
+          <div className="font-mono text-xl font-extrabold text-slate-900 leading-tight mt-0.5">
             {weather.tempC !== null ? `${weather.tempC}°` : '—'}
           </div>
-          <div className="text-[11px] text-slate-500 truncate">
+          <div className="text-[11px] font-semibold text-slate-600 mt-1 truncate max-w-full">
             {weather.gustKnots !== null ? `משבים ${weather.gustKnots} ק׳` : 'תנאי שטח'}
           </div>
         </div>

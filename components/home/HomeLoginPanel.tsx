@@ -20,8 +20,8 @@ export const HomeLoginPanel: React.FC<HomeLoginPanelProps> = ({ onGoogleLogin, e
   };
 
   return (
-    <section className="w-full bg-white rounded-3xl border border-slate-200/80 shadow-[0_14px_38px_-16px_rgba(15,23,42,0.12)] p-6 sm:p-8 space-y-6 text-center">
-      <div className="flex flex-col items-center space-y-2">
+    <section className="w-full surface-3d rounded-3xl p-6 sm:p-8 space-y-6 text-center">
+      <div className="flex flex-col items-center space-y-2.5">
         <img
           src="/assets/etgarim-logo.png"
           alt="עמותת אתגרים"
@@ -46,7 +46,7 @@ export const HomeLoginPanel: React.FC<HomeLoginPanelProps> = ({ onGoogleLogin, e
         type="button"
         onClick={handleClick}
         disabled={busy}
-        className="w-full min-h-[48px] px-5 rounded-2xl bg-slate-900 hover:bg-slate-800 disabled:opacity-60 text-white font-bold text-base flex items-center justify-center gap-3 shadow-md transition-all active:scale-[0.99] whitespace-nowrap"
+        className="w-full min-h-[50px] px-5 rounded-2xl bg-gradient-to-b from-slate-800 to-slate-950 border border-slate-900 border-b-[4px] border-b-black text-white font-bold text-base flex items-center justify-center gap-3 shadow-[0_10px_22px_-10px_rgba(15,23,42,0.5)] transition-transform active:translate-y-[2px] disabled:opacity-60 whitespace-nowrap"
       >
         {busy ? (
           <Loader2 size={20} className="animate-spin" />

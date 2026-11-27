@@ -13,7 +13,6 @@ import { ProfileSetup } from './components/profile/ProfileSetup';
 import { RegistrationStatus } from './components/profile/RegistrationStatus';
 import { InviteLanding } from './components/invites/InviteLanding';
 import { AuthGuard } from './components/auth/AuthGuard';
-import { DebugOverlay } from './components/debug/DebugOverlay';
 import { MainLayout } from './components/layout/MainLayout';
 import { LoadingScreen } from './components/layout/LoadingScreen';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
@@ -49,14 +48,14 @@ const AppContent: React.FC<{ children: React.ReactNode; skipClubLoading?: boolea
   }, [user?.uid, activeClub]);
 
   if (!skipClubLoading && activeClub && isInitialLoading) {
-    return <MainLayout><LoadingScreen message="מסנכרן נתוני מועדון..." /></MainLayout>;
+    return <MainLayout><LoadingScreen message="טוען נתוני פעילות..." /></MainLayout>;
   }
 
   return <MainLayout>{children}</MainLayout>;
 };
 
 const App: React.FC = () => {
-  const { loadUserResources, setAuthInitialized, _hasHydrated, authInitialized } = useAppStore();
+  const { loadUserResources, setAuthInitialized } = useAppStore();
   const initializedRef = useRef(false);
   const { showSplash, isSplitting, unlock, lockNow } = useSeaSplitLock();
 
@@ -65,7 +64,7 @@ const App: React.FC = () => {
     initializedRef.current = true;
 
     installGlobalErrorListeners();
-    addLog(`System starting v${APP_VERSION} (Reactive)`, 'INFO', { route: window.location.hash || '#/' });
+    addLog(`System starting v${APP_VERSION}`, 'INFO', { route: window.location.hash || '#/' });
     const onHashChange = () => addLog(`Route -> ${window.location.hash || '#/'}`, 'NAV');
     window.addEventListener('hashchange', onHashChange);
 
@@ -102,10 +101,8 @@ const App: React.FC = () => {
           user: { uid: firebaseUser.uid, email, isAdmin: isSuperAdmin, isOwner, photoURL: firebaseUser.photoURL || undefined },
           isLoadingResources: true,
         });
-        addLog(`Auth signed in (${firebaseUser.email})`, 'INFO', { isSuperAdmin });
         await loadUserResources(firebaseUser.uid);
       } else {
-        addLog('Auth state signed out', 'INFO');
         clearProfileMemCache();
         useAppStore.setState({
           user: null, userProfile: null, memberships: [], accessGrants: [], people: [], invites: [],
@@ -117,10 +114,6 @@ const App: React.FC = () => {
 
     return () => { unsubscribe(); window.removeEventListener('hashchange', onHashChange); };
   }, []);
-
-  if (!_hasHydrated || !authInitialized) {
-    return <LoadingScreen message="מתחבר למערכת..." />;
-  }
 
   return (
     <Router>
@@ -141,7 +134,6 @@ const App: React.FC = () => {
       </Routes>
       {showSplash && <SeaSplitLockScreen isSplitting={isSplitting} onUnlock={unlock} />}
       <ConfirmDialog />
-      {!showSplash && <DebugOverlay />}
     </Router>
   );
 };

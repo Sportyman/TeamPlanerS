@@ -1,4 +1,3 @@
-
 import React, { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useAppStore } from '../../store';
@@ -6,12 +5,13 @@ import { validateInviteToken, completeInviteFlow } from '../../services/inviteSe
 import { ClubInvite } from '../../types';
 import { Waves, Ship, Loader2, ShieldCheck, ArrowLeft, AlertCircle, LogIn, RefreshCw } from 'lucide-react';
 import { confirmAction } from '../../store/useConfirmStore';
+import { BrandHeaderLink } from '../common/BrandHeaderLink';
 
 export const InviteLanding: React.FC = () => {
   const { token } = useParams();
   const navigate = useNavigate();
   const { user, userProfile, clubs, loginWithGoogle, logout, setActiveClub, authInitialized, setPendingInvite } = useAppStore();
-  
+
   const [invite, setInvite] = useState<ClubInvite | null>(null);
   const [isValidating, setIsValidating] = useState(true);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -27,135 +27,124 @@ export const InviteLanding: React.FC = () => {
       setIsValidating(true);
       setError(null);
       try {
-          const validInvite = await validateInviteToken(token);
-          if (validInvite) {
-            setInvite(validInvite);
-            setPendingInvite(validInvite);
-          } else {
-            setError("הלינק אינו תקין, פג תוקף או שבוטל על ידי מנהל.");
-          }
-      } catch (err) {
-          setError("חלה שגיאה בבדיקת הקישור.");
+        const validInvite = await validateInviteToken(token);
+        if (validInvite) {
+          setInvite(validInvite);
+          setPendingInvite(validInvite);
+        } else {
+          setError('הלינק אינו תקין, פג תוקף או שבוטל על ידי מנהל.');
+        }
+      } catch {
+        setError('חלה שגיאה בבדיקת הקישור.');
       } finally {
-          setIsValidating(false);
+        setIsValidating(false);
       }
     };
     if (authInitialized) checkToken();
   }, [token, authInitialized, user?.uid]);
 
   const handleLogout = async () => {
-      const ok = await confirmAction({
-          title: 'החלפת משתמש',
-          message: 'האם להתנתק כדי להחליף משתמש?',
-          confirmLabel: 'התנתק',
-      });
-      if (ok) {
-          await logout();
-      }
+    const ok = await confirmAction({
+      title: 'החלפת משתמש',
+      message: 'האם להתנתק כדי להחליף משתמש?',
+      confirmLabel: 'התנתק',
+    });
+    if (ok) await logout();
   };
 
   const handleJoin = async () => {
     if (!user || !invite) return;
     setIsProcessing(true);
     setError(null);
-    
     try {
-        // SECURE CHECK: Does user already have a complete profile?
-        // We check for firstName AND primaryPhone to ensure we have enough data for the club.
-        const isProfileComplete = userProfile?.firstName && userProfile?.lastName && userProfile?.primaryPhone;
-        
-        if (isProfileComplete) {
-            await completeInviteFlow(user, userProfile, invite);
-            setActiveClub(invite.clubId);
-            setPendingInvite(null);
-            navigate('/registration-status');
-        } else {
-            navigate(`/profile-setup?invite=${invite.token}`);
-        }
-    } catch (err) {
-        console.error("Join action error:", err);
-        setError("שגיאה בתהליך ההצטרפות. נסה שנית מאוחר יותר.");
+      const isProfileComplete = userProfile?.firstName && userProfile?.lastName && userProfile?.primaryPhone;
+      if (isProfileComplete) {
+        await completeInviteFlow(user, userProfile, invite);
+        setActiveClub(invite.clubId);
+        setPendingInvite(null);
+        navigate('/registration-status');
+      } else {
+        navigate(`/profile-setup?invite=${invite.token}`);
+      }
+    } catch {
+      setError('שגיאה בתהליך ההצטרפות. נסה שנית מאוחר יותר.');
     } finally {
-        setIsProcessing(false);
+      setIsProcessing(false);
     }
   };
 
-  if (!authInitialized || (isValidating && !error)) {
-    return (
-        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-            <Loader2 className="animate-spin text-brand-600 mb-4" size={48} />
-            <h2 className="text-xl font-bold text-slate-800">בודק הזמנה...</h2>
-        </div>
-    );
-  }
-
-  if (error) {
-      return (
-        <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4">
-            <div className="bg-white p-8 rounded-3xl shadow-xl text-center max-w-md border border-slate-100">
-                <AlertCircle className="w-16 h-16 text-red-500 mx-auto mb-6" />
-                <h2 className="text-2xl font-black text-slate-800 mb-4">אופס! משהו לא עובד</h2>
-                <p className="text-slate-500 mb-8">{error}</p>
-                <button onClick={() => navigate('/')} className="w-full bg-slate-800 text-white py-4 rounded-2xl font-bold">חזרה לדף הבית</button>
-            </div>
-        </div>
-      );
-  }
-
-  const club = clubs.find(c => c.id === invite?.clubId);
+  const club = clubs.find((c) => c.id === invite?.clubId);
   const clubName = club?.label || 'המועדון';
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-brand-50 to-blue-50 flex flex-col items-center justify-center p-4">
-      <div className="max-w-md w-full bg-white rounded-[2.5rem] shadow-2xl overflow-hidden border border-slate-100 flex flex-col">
-        <div className="p-10 bg-brand-600 text-white text-center relative">
-            <div className="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 w-24 h-24 bg-white rounded-[2rem] shadow-xl flex items-center justify-center text-brand-600">
-                {clubName.includes('שייט') ? <Ship size={48} /> : <Waves size={48} />}
-            </div>
-            <div className="mt-8 space-y-2">
-                <h1 className="text-3xl font-black leading-tight">הוזמנת ל{clubName}!</h1>
-                <p className="opacity-80 font-medium">אנחנו מחכים לך במים</p>
-            </div>
-        </div>
+    <div className="min-h-screen bg-[#F4F8FC] flex flex-col">
+      <header className="sticky top-0 z-30 h-14 bg-white/90 backdrop-blur-md border-b border-sky-100 px-4 flex items-center">
+        <BrandHeaderLink />
+      </header>
 
-        <div className="p-10 flex-1 flex flex-col">
-            <div className="space-y-6 mb-10">
-                <div className="flex items-start gap-4">
-                    <div className="bg-brand-50 p-2 rounded-lg text-brand-600"><ShieldCheck size={20} /></div>
-                    <div>
-                        <h4 className="font-bold text-slate-800">הצטרפות מאובטחת</h4>
-                        <p className="text-xs text-slate-400">הזדהות עם חשבון Google</p>
-                    </div>
+      <div className="flex-1 flex items-center justify-center p-4">
+        {!authInitialized || (isValidating && !error) ? (
+          <div className="flex flex-col items-center gap-3">
+            <Loader2 className="animate-spin text-brand-600" size={40} />
+            <h2 className="text-lg font-extrabold text-slate-900">בודק הזמנה...</h2>
+          </div>
+        ) : error ? (
+          <div className="surface-3d p-8 rounded-3xl text-center max-w-md space-y-4">
+            <AlertCircle className="w-14 h-14 text-red-500 mx-auto" />
+            <h2 className="text-xl font-extrabold text-slate-900">הקישור אינו זמין</h2>
+            <p className="text-slate-600 text-sm">{error}</p>
+            <button onClick={() => navigate('/')} className="w-full min-h-[48px] btn-3d-primary text-white rounded-2xl font-bold">חזרה לדף הבית</button>
+          </div>
+        ) : (
+          <div className="max-w-md w-full surface-3d rounded-3xl overflow-hidden flex flex-col">
+            <div className="p-8 bg-gradient-to-b from-sky-500 to-brand-700 text-white text-center space-y-3">
+              <div className="w-16 h-16 bg-white rounded-2xl shadow-lg flex items-center justify-center text-brand-600 mx-auto">
+                {clubName.includes('שייט') ? <Ship size={34} /> : <Waves size={34} />}
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-extrabold leading-tight">הוזמנת ל{clubName}!</h1>
+              <p className="text-sky-100 font-medium text-sm">אנחנו מחכים לך במים</p>
+            </div>
+
+            <div className="p-6 sm:p-8 flex-1 flex flex-col space-y-6">
+              <div className="flex items-start gap-3">
+                <div className="bg-sky-50 p-2.5 rounded-xl text-brand-600"><ShieldCheck size={20} /></div>
+                <div>
+                  <h4 className="font-bold text-slate-900">הצטרפות מאובטחת</h4>
+                  <p className="text-xs text-slate-500">הזדהות מהירה עם חשבון Google</p>
                 </div>
-            </div>
+              </div>
 
-            {!user ? (
-                <button onClick={loginWithGoogle} className="w-full flex items-center justify-center gap-4 bg-white border-2 border-slate-100 hover:border-brand-500 py-4 rounded-2xl font-black text-slate-800 transition-all group">
-                    <LogIn size={20} className="group-hover:translate-x-1 transition-transform" />
-                    התחבר עם Google
+              {!user ? (
+                <button onClick={loginWithGoogle} className="w-full min-h-[48px] tile-3d rounded-2xl font-extrabold text-slate-900 flex items-center justify-center gap-3">
+                  <LogIn size={20} className="text-brand-600" />
+                  <span>התחבר עם Google</span>
                 </button>
-            ) : (
+              ) : (
                 <div className="space-y-4">
-                    <div className="bg-slate-50 p-4 rounded-2xl border border-slate-100 flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-4 overflow-hidden">
-                            {user.photoURL && <img src={user.photoURL} alt="User" className="w-10 h-10 rounded-full border-2 border-white shadow-sm shrink-0" />}
-                            <div className="overflow-hidden text-right">
-                                <p className="text-[10px] text-slate-400 font-bold uppercase">מחובר כרגע</p>
-                                <p className="font-bold text-slate-800 truncate text-sm">{user.email}</p>
-                            </div>
-                        </div>
-                        <button onClick={handleLogout} className="p-2 text-slate-400 hover:text-red-500 hover:bg-white rounded-lg transition-all shadow-sm border border-transparent hover:border-red-100 shrink-0"><RefreshCw size={18} /></button>
+                  <div className="bg-sky-50/70 p-3.5 rounded-2xl border border-sky-100 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3 overflow-hidden">
+                      {user.photoURL && <img src={user.photoURL} alt="משתמש" className="w-10 h-10 rounded-full border-2 border-white shrink-0" />}
+                      <div className="overflow-hidden text-right">
+                        <p className="text-[11px] text-slate-500 font-bold">מחובר כרגע</p>
+                        <p className="font-bold text-slate-900 truncate text-sm">{user.email}</p>
+                      </div>
                     </div>
-                    <button 
-                        onClick={handleJoin}
-                        disabled={isProcessing}
-                        className="w-full bg-brand-600 hover:bg-brand-500 text-white py-5 rounded-2xl font-black text-xl shadow-xl shadow-brand-100 flex items-center justify-center gap-3 transition-all active:scale-95 disabled:opacity-50"
-                    >
-                        {isProcessing ? <Loader2 className="animate-spin" /> : <>אני רוצה להצטרף <ArrowLeft size={24} /></>}
+                    <button onClick={handleLogout} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-red-600 rounded-xl" aria-label="החלף משתמש">
+                      <RefreshCw size={18} />
                     </button>
+                  </div>
+                  <button
+                    onClick={handleJoin}
+                    disabled={isProcessing}
+                    className="w-full min-h-[50px] btn-3d-primary text-white rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2 disabled:opacity-50"
+                  >
+                    {isProcessing ? <Loader2 className="animate-spin" /> : <>אני רוצה להצטרף <ArrowLeft size={20} /></>}
+                  </button>
                 </div>
-            )}
-        </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
     </div>
   );
