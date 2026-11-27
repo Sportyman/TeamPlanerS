@@ -33,6 +33,7 @@ export interface GlobalSlice {
   updateClub: (id: string, label: string, defaultSchedule?: ClubSchedule) => void;
   setClubSessionOverride: (clubId: string, override: SessionOverride | null) => void;
   setClubWeatherConfig: (clubId: string, weatherConfig: ClubWeatherConfig) => void;
+  setClubDisplaySettings: (clubId: string, showAttendanceCount: boolean) => void;
   mergeCloudClubs: (cloudClubs: Club[], deletedIds?: string[]) => void;
   removeClub: (id: string) => void;
   setCloudData: (data: any) => void;
@@ -120,6 +121,10 @@ export const createGlobalSlice: StateCreator<AppState, [], [], GlobalSlice> = (s
     clubs: state.clubs.map((c) => (c.id === clubId ? { ...c, weatherConfig } : c)),
   })),
 
+  setClubDisplaySettings: (clubId, showAttendanceCount) => set((state) => ({
+    clubs: state.clubs.map((c) => (c.id === clubId ? { ...c, showAttendanceCount } : c)),
+  })),
+
   mergeCloudClubs: (cloudClubs, deletedIds = []) => set((state) => {
     const deletedSet = new Set(deletedIds);
     const map = new Map<string, Club>();
@@ -133,6 +138,7 @@ export const createGlobalSlice: StateCreator<AppState, [], [], GlobalSlice> = (s
           defaultSchedule: c.defaultSchedule || prev?.defaultSchedule,
           sessionOverride: c.sessionOverride !== undefined ? c.sessionOverride : prev?.sessionOverride,
           weatherConfig: c.weatherConfig || prev?.weatherConfig,
+          showAttendanceCount: c.showAttendanceCount !== undefined ? c.showAttendanceCount : prev?.showAttendanceCount,
         });
       }
     });

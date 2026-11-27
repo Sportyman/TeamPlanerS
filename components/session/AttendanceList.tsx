@@ -31,7 +31,7 @@ interface AttendanceListProps {
 export const AttendanceList: React.FC<AttendanceListProps> = ({
   people, presentIds, whatsappState, onToggle, onBulkSelect, onNext,
 }) => {
-  const { clubs, clubSettings, activeClub, attendanceHistories, undoAttendance, addNotification } = useAppStore();
+  const { user, clubs, clubSettings, activeClub, attendanceHistories, undoAttendance, addNotification } = useAppStore();
   const { canViewPhones, canViewMedical } = usePermissions();
   const [sortBy, setSortBy] = useState<SortType>('ATTENDANCE');
   const [search, setSearch] = useState('');
@@ -91,6 +91,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
   const activeClubObj = activeClub ? (clubs.find((c) => c.id === activeClub) || { id: activeClub, label: '' }) : null;
   const boatDefs = storedDefs && storedDefs.length > 0 ? storedDefs : activeClub ? getDefaultBoatDefs(activeClub, activeClubObj?.label) : [];
   const capabilities = getClubCapabilities(activeClubObj, boatDefs);
+  const showAttendanceCount = Boolean(activeClubObj && 'showAttendanceCount' in activeClubObj ? activeClubObj.showAttendanceCount : false);
   const clubHist = activeClub ? (attendanceHistories[activeClub] || []) : [];
   const lastUndoLabel = clubHist.length > 0 ? clubHist[clubHist.length - 1].label : undefined;
 
@@ -134,7 +135,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
             {checkedPeople.map((person) => (
               <AttendancePersonCard
                 key={person.id} person={person} isPresent isLiveFlash={flashIds.has(person.id)}
-                pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers}
+                pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
                 tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
                 onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
               />
@@ -160,7 +161,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
               {uncheckedPeople.map((person) => (
                 <AttendancePersonCard
                   key={person.id} person={person} isPresent={false} isLiveFlash={flashIds.has(person.id)}
-                  pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers}
+                  pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
                   tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
                   onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
                 />
@@ -184,6 +185,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
       {unmatchedPolls.length > 0 && (
         <UnmatchedPollsNotice
           clubId={activeClub || undefined}
+          userId={user?.uid}
           unmatchedPolls={unmatchedPolls}
           onLinkGroup={linkClubGroup}
           pollManage={pollManageActions}

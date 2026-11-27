@@ -174,7 +174,7 @@ export const WhatsAppDashboardView: React.FC = () => {
                   )}
                 </div>
               </div>
-              <UnmatchedPollsNotice clubId={activeClub || undefined} unmatchedPolls={unmatchedPolls} onLinkGroup={linkClubGroup} pollManage={pollManageActions} onOpenManage={() => setShowManageModal(true)} />
+              <UnmatchedPollsNotice clubId={activeClub || undefined} userId={user?.uid} unmatchedPolls={unmatchedPolls} onLinkGroup={linkClubGroup} pollManage={pollManageActions} />
             </div>
           )}
           {activeTab === 'MAPPING' && activeClub && (

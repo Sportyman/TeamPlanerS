@@ -12,6 +12,7 @@ interface AttendancePersonCardProps {
   isLiveFlash?: boolean;
   pollStatus?: { intent: PollIntent; detectedTags?: string[]; updatedRecently?: boolean };
   showSkipper?: boolean;
+  showAttendanceCount?: boolean;
   tagsPlaceholder?: string;
   canViewPhones?: boolean;
   canViewMedical?: boolean;
@@ -21,7 +22,7 @@ interface AttendancePersonCardProps {
 }
 
 export const AttendancePersonCard: React.FC<AttendancePersonCardProps> = ({
-  person, isPresent, isLiveFlash = false, pollStatus, showSkipper = true, tagsPlaceholder,
+  person, isPresent, isLiveFlash = false, pollStatus, showSkipper = true, showAttendanceCount = false, tagsPlaceholder,
   canViewPhones = false, canViewMedical = false, onInspectContact, onToggle, onQuickSave,
 }) => {
   const [editing, setEditing] = useState(false);
@@ -73,7 +74,7 @@ export const AttendancePersonCard: React.FC<AttendancePersonCardProps> = ({
             <span className={`font-bold ${isUnassigned ? 'text-amber-800' : ''}`}>
               {isUnassigned ? 'לא הוגדר תפקיד *' : getRoleLabel(person.role, person.gender)}
             </span>
-            {(person.attendanceCount || 0) > 0 && <span>· {person.attendanceCount} אימונים</span>}
+            {showAttendanceCount && (person.attendanceCount || 0) > 0 && <span>· {person.attendanceCount} אימונים</span>}
             {!showSkipper && personRequiresDouble(person) && !(person.tags || []).some((t) => t.includes('זוגי')) && (
               <span className="text-purple-800 font-bold">· קיאק זוגי</span>
             )}

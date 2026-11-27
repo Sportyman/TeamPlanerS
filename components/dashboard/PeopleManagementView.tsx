@@ -122,7 +122,7 @@ export const PeopleManagementView: React.FC<PeopleManagementViewProps> = ({
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="חיפוש לפי שם או טלפון..." className="w-full pr-9 pl-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500" />
       </div>
 
-      <PeopleTable people={unifiedPeople} showSkipper={usesSkippers} onEdit={setEditingPerson} onDelete={onDelete} onPromoteWhatsAppMember={handlePromote} />
+      <PeopleTable people={unifiedPeople} showSkipper={usesSkippers} showAttendanceCount={Boolean('showAttendanceCount' in currentClub ? currentClub.showAttendanceCount : false)} onEdit={setEditingPerson} onDelete={onDelete} onPromoteWhatsAppMember={handlePromote} />
 
       {(isAdding || editingPerson) && (
         <PersonEditorModal

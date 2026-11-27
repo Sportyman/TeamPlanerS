@@ -1,7 +1,10 @@
 import { ClubID } from '../../types';
 import { PollEvent } from '../../types/whatsapp';
 
-const STORAGE_PREFIX = 'etgarim_unmatched_dismissed_v1_';
+const STORAGE_PREFIX = 'etgarim_unmatched_dismissed_v2_';
+
+const buildStorageKey = (clubId: ClubID, userId?: string): string =>
+  `${STORAGE_PREFIX}${userId || 'anon'}_${clubId}`;
 
 export const getUnmatchedGroupKey = (poll: PollEvent): string => {
   const groupKey = (poll.groupId || poll.group || '').trim().toLowerCase();
@@ -9,10 +12,10 @@ export const getUnmatchedGroupKey = (poll: PollEvent): string => {
   return `poll:${poll.pollId}`;
 };
 
-export const getDismissedUnmatchedKeys = (clubId?: ClubID): Set<string> => {
+export const getDismissedUnmatchedKeys = (clubId?: ClubID, userId?: string): Set<string> => {
   if (!clubId) return new Set();
   try {
-    const raw = localStorage.getItem(`${STORAGE_PREFIX}${clubId}`);
+    const raw = localStorage.getItem(buildStorageKey(clubId, userId));
     if (!raw) return new Set();
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? new Set(parsed.map(String)) : new Set();
@@ -21,13 +24,17 @@ export const getDismissedUnmatchedKeys = (clubId?: ClubID): Set<string> => {
   }
 };
 
-export const dismissUnmatchedPollsForClub = (clubId: ClubID | undefined, polls: PollEvent[]): Set<string> => {
-  const existing = getDismissedUnmatchedKeys(clubId);
+export const dismissUnmatchedPollsForUser = (
+  clubId: ClubID | undefined,
+  userId: string | undefined,
+  polls: PollEvent[]
+): Set<string> => {
+  const existing = getDismissedUnmatchedKeys(clubId, userId);
   const next = new Set(existing);
   polls.forEach((poll) => next.add(getUnmatchedGroupKey(poll)));
   if (clubId) {
     try {
-      localStorage.setItem(`${STORAGE_PREFIX}${clubId}`, JSON.stringify(Array.from(next)));
+      localStorage.setItem(buildStorageKey(clubId, userId), JSON.stringify(Array.from(next)));
     } catch {
       // Ignore storage quota errors
     }

@@ -89,6 +89,7 @@ export const fetchCloudClubsCatalog = async (): Promise<{ clubs: Club[]; deleted
         defaultSchedule: data.defaultSchedule || undefined,
         sessionOverride: data.sessionOverride || null,
         weatherConfig: data.weatherConfig || undefined,
+        showAttendanceCount: Boolean(data.showAttendanceCount),
       });
     }
   });

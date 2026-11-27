@@ -105,7 +105,7 @@ export const fetchLatestVoteTimestampMap = async (
         const vData = d.data();
         const pid = String(vData.pollId || '');
         if (!pid) return;
-        const ts = toTimestampMs(vData.interractedAt) || toTimestampMs(vData.timestamp);
+        const ts = Math.max(toTimestampMs(vData.timestamp), toTimestampMs(vData.interractedAt));
         if (ts > (result.get(pid) || 0)) result.set(pid, ts);
       });
     } catch {

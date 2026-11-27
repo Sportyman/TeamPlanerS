@@ -198,6 +198,7 @@ export interface Club {
   defaultSchedule?: ClubSchedule;
   sessionOverride?: SessionOverride | null;
   weatherConfig?: ClubWeatherConfig;
+  showAttendanceCount?: boolean;
 }
 
 export interface ClubSettings {

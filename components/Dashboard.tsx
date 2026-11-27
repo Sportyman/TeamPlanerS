@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useAppStore } from '../store';
 import { Role, AccessLevel } from '../types';
-import { Ship, Users, Calendar, CalendarClock, Clock, Sparkles, ArrowRight, MessageSquare, Waves, Link2 } from 'lucide-react';
+import { Ship, Users, Calendar, CalendarClock, Clock, Sparkles, ArrowRight, MessageSquare, Waves, Link2, Eye } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { InviteManager } from './invites/InviteManager';
 import { PeopleManagementView } from './dashboard/PeopleManagementView';
@@ -11,7 +11,7 @@ import { ClubScheduleView } from './dashboard/ClubScheduleView';
 import { ClubWeatherSettingsView } from './dashboard/ClubWeatherSettingsView';
 import { WhatsAppDashboardView } from './whatsapp/WhatsAppDashboardView';
 import { approveMembership, removeClubMembership } from '../services/profileService';
-import { getDefaultBoatDefs, saveClubBoatDefinitions } from '../services/clubEquipmentService';
+import { getDefaultBoatDefs, saveClubBoatDefinitions, saveClubDisplaySettings } from '../services/clubEquipmentService';
 import { formatScheduleSummary } from '../services/scheduleService';
 import { formatWindUnitLabel, getDefaultWeatherConfig } from '../services/weather/weatherDefaults';
 import { confirmAction } from '../store/useConfirmStore';
@@ -99,6 +99,16 @@ export const Dashboard: React.FC = () => {
   );
 
   const wc = currentClub?.weatherConfig || getDefaultWeatherConfig(activeClub, currentClubLabel);
+  const showAttendanceCount = Boolean(currentClub?.showAttendanceCount);
+  const handleToggleAttendanceCount = async () => {
+    const next = !showAttendanceCount;
+    try {
+      await saveClubDisplaySettings(activeClub, next);
+      addNotification(next ? 'מספר האימונים יוצג למשתתפים בחוג זה' : 'מספר האימונים הוסתר בחוג זה', 'SUCCESS');
+    } catch {
+      addNotification('שגיאה בשמירת הגדרת התצוגה', 'WARN');
+    }
+  };
 
   return (
     <div className="max-w-3xl mx-auto py-4 sm:py-6 space-y-6">
@@ -157,6 +167,19 @@ export const Dashboard: React.FC = () => {
             <h3 className="font-bold text-slate-900">ניהול וואטסאפ ומיפוי</h3>
             <p className="text-xs text-slate-500">סיכום הצבעות, שיוך תמונות פרופיל והגדרות קבוצה</p>
           </div>
+        </button>
+
+        <button type="button" onClick={handleToggleAttendanceCount} aria-pressed={showAttendanceCount} className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center justify-between gap-4 text-right">
+          <div className="flex items-center gap-4 min-w-0">
+            <Eye size={24} className="text-slate-600 shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-bold text-slate-900">הצג מספר אימונים לכל משתתף</h3>
+              <p className="text-xs text-slate-500">מוסתר כברירת מחדל — הפעל אם ברצונך להציג מונה אימונים בכרטיסי המשתתפים</p>
+            </div>
+          </div>
+          <span className={`px-3 py-1 rounded-xl text-xs font-extrabold shrink-0 ${showAttendanceCount ? 'bg-brand-600 text-white' : 'bg-slate-200 text-slate-700'}`}>
+            {showAttendanceCount ? 'מוצג' : 'מוסתר'}
+          </span>
         </button>
       </div>
     </div>

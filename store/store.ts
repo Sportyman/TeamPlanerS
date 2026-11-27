@@ -31,15 +31,15 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'etgarim-storage',
-      version: 51.0,
+      version: 52.0,
       migrate: (persistedState: unknown, version: number) => {
         const state = (persistedState as Partial<AppState> | null) || {};
-        if (version < 51 && state.sessions) {
+        if (version < 52 && state.sessions) {
           const cleanedSessions: typeof state.sessions = {};
           Object.entries(state.sessions).forEach(([clubId, sess]) => {
             cleanedSessions[clubId] = {
               inventory: sess?.inventory || {},
-              presentPersonIds: version < 48 ? [] : (sess?.presentPersonIds || []),
+              presentPersonIds: [],
               teams: [],
             };
           });
@@ -57,7 +57,7 @@ export const useAppStore = create<AppState>()(
         Object.entries(state.sessions || {}).forEach(([clubId, sess]) => {
           sanitizedSessions[clubId] = {
             inventory: sess?.inventory || {},
-            presentPersonIds: sess?.presentPersonIds || [],
+            presentPersonIds: [],
             teams: [],
           };
         });

@@ -1,5 +1,5 @@
 import { db } from '../../firebase';
-import { collection, doc, getDocs, limit, onSnapshot, query, Unsubscribe, where } from 'firebase/firestore';
+import { collection, doc, getDocs, onSnapshot, query, Unsubscribe, where } from 'firebase/firestore';
 import { ClubID } from '../../types';
 import { ClubWhatsAppConfig, PollVote, WhatsAppMemberMapping } from '../../types/whatsapp';
 import { DEFAULT_KEYWORD_RULES } from '../../config/whatsappDefaults';
@@ -31,12 +31,13 @@ export const subscribeToPollVotes = (
           profilePicUrl: contact.profilePicUrl,
           phone: contact.phone,
           selectedOptions: extractOptionLabels(data.selectedOptions),
-          timestampMs:
-            toTimestampMs(data.interractedAt) ||
-            toTimestampMs(data.timestamp) ||
-            toTimestampMs(data.updatedAt) ||
-            toTimestampMs(data.votedAt) ||
-            toTimestampMs(data.createdAt),
+          timestampMs: Math.max(
+            toTimestampMs(data.timestamp),
+            toTimestampMs(data.interractedAt),
+            toTimestampMs(data.updatedAt),
+            toTimestampMs(data.votedAt),
+            toTimestampMs(data.createdAt)
+          ),
           interractedAtMs: toTimestampMs(data.interractedAt) || undefined,
         };
       });
@@ -58,7 +59,7 @@ export const subscribeToWhatsAppMembers = (
 ): Unsubscribe => {
   const path = 'whatsapp_members';
   return onSnapshot(
-    query(collection(db, path), limit(300)),
+    collection(db, path),
     (snap) => {
       const parsed: WhatsAppMemberMapping[] = snap.docs.map((d) => {
         const data = d.data();
@@ -155,7 +156,13 @@ export const fetchRecentPollVotesForClub = async (pollIds: string[]): Promise<Po
         profilePicUrl: contact.profilePicUrl,
         phone: contact.phone,
         selectedOptions: extractOptionLabels(data.selectedOptions),
-        timestampMs: toTimestampMs(data.interractedAt) || toTimestampMs(data.timestamp),
+        timestampMs: Math.max(
+          toTimestampMs(data.timestamp),
+          toTimestampMs(data.interractedAt),
+          toTimestampMs(data.updatedAt),
+          toTimestampMs(data.votedAt),
+          toTimestampMs(data.createdAt)
+        ),
         interractedAtMs: toTimestampMs(data.interractedAt) || undefined,
       };
     });
