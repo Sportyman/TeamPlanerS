@@ -17,6 +17,7 @@ import { formatScheduleSummary } from '../services/scheduleService';
 import { formatWindUnitLabel, getDefaultWeatherConfig } from '../services/weather/weatherDefaults';
 import { deleteDoc, doc } from 'firebase/firestore';
 import { db } from '../firebase';
+import { confirmAction } from '../store/useConfirmStore';
 
 type ViewMode = 'MENU' | 'PEOPLE' | 'INVENTORY' | 'MEMBERSHIPS' | 'INVITES' | 'WHATSAPP' | 'SCHEDULE' | 'WEATHER';
 
@@ -47,6 +48,7 @@ export const Dashboard: React.FC = () => {
             accessLevel,
             clubSpecificNotes: m.clubSpecificNotes || '',
             ...(typeof m.isSkipper === 'boolean' ? { isSkipper: m.isSkipper } : {}),
+            ...(typeof m.preferredBoatType === 'string' && m.preferredBoatType ? { preferredBoatType: m.preferredBoatType } : {}),
             ...(typeof m.medicalNotes === 'string' ? { notes: m.medicalNotes } : {}),
           } as any);
 
@@ -58,7 +60,13 @@ export const Dashboard: React.FC = () => {
   };
 
   const handleRemovePerson = async (uid: string) => {
-      if (confirm('להסיר את המשתמש מהחוג? פעולה זו תבטל את חברותו.')) {
+      const ok = await confirmAction({
+          title: 'הסרת משתתף מהחוג',
+          message: 'להסיר את המשתמש מהחוג? פעולה זו תבטל את חברותו.',
+          confirmLabel: 'הסר',
+          tone: 'danger',
+      });
+      if (ok) {
           try {
               const membershipId = `${activeClub}_${uid}`;
               await deleteDoc(doc(db, 'memberships', membershipId));

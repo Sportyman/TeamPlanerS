@@ -6,6 +6,7 @@ import { Clock, CheckCircle, Waves, Ship, ArrowRight, LogOut, UserCheck, Loader2
 import { useNavigate } from 'react-router-dom';
 import { db } from '../../firebase';
 import { doc, onSnapshot } from 'firebase/firestore';
+import { confirmAction } from '../../store/useConfirmStore';
 
 export const RegistrationStatus: React.FC = () => {
   const { user, userProfile, memberships, clubs, logout, activeClub } = useAppStore();
@@ -100,7 +101,12 @@ export const RegistrationStatus: React.FC = () => {
   };
 
   const handleSwitchAccount = async () => {
-    if (confirm('להתנתק ולהחליף חשבון?')) {
+    const ok = await confirmAction({
+      title: 'החלפת חשבון',
+      message: 'להתנתק ולהחליף חשבון Google?',
+      confirmLabel: 'התנתק',
+    });
+    if (ok) {
         await logout();
         navigate('/login');
     }

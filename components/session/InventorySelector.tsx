@@ -3,6 +3,7 @@ import { BoatDefinition, BoatInventory, Person, Role, getRoleLabel } from '../..
 import { calculateSessionBoatRecommendation } from '../../services/boatAllocationLogic';
 import { Settings, Anchor, Wind, ShipWheel, ArrowLeft, Sparkles, AlertTriangle, Users, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
+import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 
 interface InventorySelectorProps {
   clubLabel: string;
@@ -20,11 +21,12 @@ interface InventorySelectorProps {
 }
 
 export const InventorySelector: React.FC<InventorySelectorProps> = ({
-  boatDefinitions, localInventory, allClubPeople, presentPeople, hasManualEdit,
+  clubLabel, boatDefinitions, localInventory, allClubPeople, presentPeople, hasManualEdit,
   onInventoryChange, onApplyRecommendedInventory, onToggleParticipant, onUpdateParticipantRole, onStartPairing, onBack,
 }) => {
   const navigate = useNavigate();
   const [showParticipants, setShowParticipants] = useState(false);
+  const { usesSkippers } = getClubCapabilities({ id: '', label: clubLabel }, boatDefinitions);
 
   const totalBoats = Object.values(localInventory).reduce<number>((a, b) => a + (Number(b) || 0), 0);
   const totalSeats = boatDefinitions.reduce((sum, def) => sum + (Number(localInventory[def.id]) || 0) * def.capacity, 0);
@@ -76,7 +78,8 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
         <div className="border border-slate-200 rounded-xl bg-slate-50/70 p-4 space-y-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
             <span className="text-xs font-bold text-slate-700 tabular-nums">
-              מתנדבים/מדריכים: {recommendation.stats.volunteersCount} · חברים/אורחים: {presentPeople.length - recommendation.stats.volunteersCount} · סקיפרים: {recommendation.stats.skippersCount}
+              מתנדבים/מדריכים: {recommendation.stats.volunteersCount} · חברים/אורחים: {presentPeople.length - recommendation.stats.volunteersCount}
+              {usesSkippers ? ` · סקיפרים: ${recommendation.stats.skippersCount}` : ''}
             </span>
             {absentPeople.length > 0 && (
               <select value="" onChange={(e) => { if (e.target.value) onToggleParticipant(e.target.value); }} className="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white">

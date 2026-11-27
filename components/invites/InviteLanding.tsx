@@ -5,6 +5,7 @@ import { useAppStore } from '../../store';
 import { validateInviteToken, completeInviteFlow } from '../../services/inviteService';
 import { ClubInvite } from '../../types';
 import { Waves, Ship, Loader2, ShieldCheck, ArrowLeft, AlertCircle, LogIn, RefreshCw } from 'lucide-react';
+import { confirmAction } from '../../store/useConfirmStore';
 
 export const InviteLanding: React.FC = () => {
   const { token } = useParams();
@@ -43,7 +44,12 @@ export const InviteLanding: React.FC = () => {
   }, [token, authInitialized, user?.uid]);
 
   const handleLogout = async () => {
-      if (confirm('האם להתנתק כדי להחליף משתמש?')) {
+      const ok = await confirmAction({
+          title: 'החלפת משתמש',
+          message: 'האם להתנתק כדי להחליף משתמש?',
+          confirmLabel: 'התנתק',
+      });
+      if (ok) {
           await logout();
       }
   };

@@ -26,8 +26,9 @@ export const hydratePeopleFromMemberships = async (
   return Promise.all(
     realMemberships.map(async (ms: any) => {
       const uid = String(ms.uid || '');
-      const canReadOwnOrAdminProfile = Boolean(uid && (isSuperAdmin || uid === currentUid));
-      const skipProfileLookup = !canReadOwnOrAdminProfile || uid.startsWith('wa_') || uid.startsWith('guest_') || uid.includes('@');
+      const canReadProfile = Boolean(uid && (isSuperAdmin || includeSensitive || uid === currentUid));
+      const skipProfileLookup =
+        !canReadProfile || uid.startsWith('wa_') || uid.startsWith('guest_') || uid.includes('@');
 
       let profile: UserProfile | null = skipProfileLookup ? null : (profileMemCache.get(uid) ?? null);
       if (!skipProfileLookup && !profileMemCache.has(uid)) {

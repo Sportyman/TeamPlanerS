@@ -1,0 +1,79 @@
+import { DEFAULT_PUBLIC_WEATHER_STATION } from '../../config/rbacPresets';
+import { HourlyMarinePoint } from '../../types/weather';
+import { fetchOpenMeteoMarineForecast } from './openMeteoService';
+import { getCompassDirectionHe, getWmoWeatherLabelHe, kmhToKnots } from './weatherDefaults';
+
+export interface MarinaWeatherSnapshot {
+  stationName: string;
+  observedHour: string;
+  tempC: number | null;
+  windKnots: number | null;
+  windKmh: number | null;
+  gustKnots: number | null;
+  windDirectionHe: string;
+  waveHeightCm: number | null;
+  wavePeriodSec: number | null;
+  weatherLabel: string;
+  precipProbPct: number | null;
+  fetchedAtIso: string;
+}
+
+const getIsraelDateAndHour = (): { isoDate: string; hourStr: string; hourNum: number } => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Asia/Jerusalem',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    hour12: false,
+  }).formatToParts(new Date());
+
+  const get = (type: string) => parts.find((p) => p.type === type)?.value || '00';
+  const hourRaw = Number(get('hour')) % 24;
+  return {
+    isoDate: `${get('year')}-${get('month')}-${get('day')}`,
+    hourStr: String(hourRaw).padStart(2, '0'),
+    hourNum: hourRaw,
+  };
+};
+
+const pickCurrentPoint = (hourly: HourlyMarinePoint[]): HourlyMarinePoint | null => {
+  if (hourly.length === 0) return null;
+  const { isoDate, hourStr, hourNum } = getIsraelDateAndHour();
+  const exactPrefix = `${isoDate}T${hourStr}:00`;
+  const exact = hourly.find((p) => p.isoHour === exactPrefix);
+  if (exact) return exact;
+
+  const sameDay = hourly.filter((p) => p.isoHour.startsWith(isoDate));
+  if (sameDay.length > 0) {
+    return sameDay.reduce((best, cur) => {
+      const hCur = Number(cur.isoHour.slice(11, 13));
+      const hBest = Number(best.isoHour.slice(11, 13));
+      return Math.abs(hCur - hourNum) < Math.abs(hBest - hourNum) ? cur : best;
+    });
+  }
+  return hourly[0];
+};
+
+export const fetchTelAvivMarinaWeather = async (
+  forceRefresh = false
+): Promise<MarinaWeatherSnapshot> => {
+  const { name, lat, lng } = DEFAULT_PUBLIC_WEATHER_STATION;
+  const forecast = await fetchOpenMeteoMarineForecast(lat, lng, forceRefresh);
+  const pt = pickCurrentPoint(forecast.hourly);
+
+  return {
+    stationName: name,
+    observedHour: pt?.hourLabel || '--:--',
+    tempC: pt?.temperatureC !== null && pt?.temperatureC !== undefined ? Math.round(pt.temperatureC) : null,
+    windKnots: pt?.windSpeedKmh !== null && pt?.windSpeedKmh !== undefined ? kmhToKnots(pt.windSpeedKmh) : null,
+    windKmh: pt?.windSpeedKmh !== null && pt?.windSpeedKmh !== undefined ? Math.round(pt.windSpeedKmh) : null,
+    gustKnots: pt?.windGustsKmh !== null && pt?.windGustsKmh !== undefined ? kmhToKnots(pt.windGustsKmh) : null,
+    windDirectionHe: getCompassDirectionHe(pt?.windDirectionDeg ?? null),
+    waveHeightCm: pt?.waveHeightCm ?? null,
+    wavePeriodSec: pt?.wavePeriodSec !== null && pt?.wavePeriodSec !== undefined ? Math.round(pt.wavePeriodSec * 10) / 10 : null,
+    weatherLabel: getWmoWeatherLabelHe(pt?.weatherCode ?? null),
+    precipProbPct: pt?.precipProbPct ?? null,
+    fetchedAtIso: forecast.fetchedAtIso,
+  };
+};

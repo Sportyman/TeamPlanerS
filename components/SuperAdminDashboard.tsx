@@ -11,6 +11,7 @@ import { fetchGlobalConfig, addLog } from '../services/syncService';
 import {
   isLegacyMockId, markClubDeletedInCloud, purgeLegacyMockMemberships, saveClubLabelToCloud,
 } from '../services/auth/superAdminService';
+import { confirmAction } from '../store/useConfirmStore';
 
 type AdminTab = 'CLUBS' | 'MANAGEMENT';
 
@@ -68,7 +69,13 @@ export const SuperAdminDashboard: React.FC = () => {
   };
 
   const handleDeleteClub = async (id: string, label: string) => {
-    if (window.confirm(`האם למחוק את החוג "${label}"? פעולה זו אינה הפיכה!`)) {
+    const ok = await confirmAction({
+      title: 'מחיקת חוג',
+      message: `האם למחוק את החוג "${label}"? פעולה זו אינה הפיכה.`,
+      confirmLabel: 'מחק חוג',
+      tone: 'danger',
+    });
+    if (ok) {
       removeClub(id);
       try {
         await markClubDeletedInCloud(id);

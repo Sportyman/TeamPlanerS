@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useAppStore } from '../store';
 import { BoatInventory } from '../types';
-import { AlertTriangle, RotateCcw, ArrowRight } from 'lucide-react';
+import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { PairingBoard } from './PairingBoard';
 import { useSearchParams, useNavigate, Navigate } from 'react-router-dom';
 import { StepIndicator } from './session/StepIndicator';
@@ -10,18 +10,21 @@ import { InventorySelector } from './session/InventorySelector';
 import { LoadingScreen } from './layout/LoadingScreen';
 import { UpcomingSessionBanner } from './schedule/UpcomingSessionBanner';
 import { SeaForecastBanner } from './weather/SeaForecastBanner';
+import { MarinaWeatherCard } from './weather/MarinaWeatherCard';
 import { useWhatsAppPolls } from '../hooks/useWhatsAppPolls';
 import { usePermissions } from '../hooks/usePermissions';
 import { calculateSessionBoatRecommendation } from '../services/boatAllocationLogic';
 import { recordClubAttendance } from '../services/syncService';
 import { getDefaultBoatDefs } from '../services/clubEquipmentService';
+import { computeNextClubSession } from '../services/scheduleService';
+import { getDefaultWeatherConfig } from '../services/weather/weatherDefaults';
+import { confirmAction } from '../store/useConfirmStore';
 
 export const SessionManager: React.FC = () => {
   const {
     activeClub, clubs, sessions, people, toggleAttendance, setBulkAttendance,
     updateInventory, runPairing, resetSession, clubSettings, pairingDirty, isInitialLoading, _hasHydrated,
   } = useAppStore();
-
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const whatsappState = useWhatsAppPolls();
@@ -39,30 +42,23 @@ export const SessionManager: React.FC = () => {
     () => (storedDefs && storedDefs.length > 0 ? storedDefs : activeClub ? getDefaultBoatDefs(activeClub, currentClubLabel) : []),
     [storedDefs, activeClub, currentClubLabel]
   );
-
   const allClubPeople = useMemo(
     () => (effectiveClubPeople.length > 0 ? effectiveClubPeople : people.filter((p) => p.clubId === activeClub)),
     [effectiveClubPeople, people, activeClub]
   );
-
   const presentPeople = useMemo(() => {
     if (!currentSession) return [];
     return allClubPeople.filter((p) => currentSession.presentPersonIds.includes(p.id));
   }, [allClubPeople, currentSession]);
-
   const presentSignature = useMemo(
     () => presentPeople.map((p) => `${p.id}:${p.role}:${p.isSkipper ? 1 : 0}`).join('|'),
     [presentPeople]
   );
 
-  useEffect(() => {
-    setHasManualInventoryEdit(false);
-  }, [presentSignature, activeClub]);
-
+  useEffect(() => { setHasManualInventoryEdit(false); }, [presentSignature, activeClub]);
   useEffect(() => {
     if (!currentSession || hasManualInventoryEdit || presentPeople.length === 0 || boatDefinitions.length === 0) return;
-    const rec = calculateSessionBoatRecommendation(presentPeople, boatDefinitions, currentSession.inventory);
-    setLocalInventory(rec.recommendedInventory);
+    setLocalInventory(calculateSessionBoatRecommendation(presentPeople, boatDefinitions, currentSession.inventory).recommendedInventory);
   }, [presentPeople, boatDefinitions, currentSession, hasManualInventoryEdit]);
 
   if (_hasHydrated && !isInitialLoading && !activeClub) return <Navigate to="/" replace />;
@@ -71,11 +67,11 @@ export const SessionManager: React.FC = () => {
 
   if (!currentSession) {
     return (
-      <div className="p-12 text-center bg-white rounded-3xl border-2 border-dashed border-slate-200 max-w-lg mx-auto">
-        <AlertTriangle className="mx-auto text-amber-500 mb-4" size={48} />
-        <h2 className="text-2xl font-black text-slate-800 mb-2">נתוני אימון חסרים</h2>
-        <p className="text-slate-500 mb-6 font-medium">אנחנו מנסים לשחזר את הנתונים מהענן. אם זה לא עוזר, נסה לבחור שוב את החוג.</p>
-        <button onClick={() => navigate('/')} className="bg-brand-600 text-white px-8 py-3 rounded-2xl font-bold shadow-lg">חזור לדף הבית</button>
+      <div className="p-8 text-center bg-white rounded-3xl border border-slate-200 max-w-lg mx-auto space-y-4">
+        <AlertTriangle className="mx-auto text-amber-500" size={44} />
+        <h2 className="text-xl font-extrabold text-slate-900">נתוני אימון חסרים</h2>
+        <p className="text-slate-600 text-sm">נסה לחזור למסך הבית ולבחור שוב את החוג.</p>
+        <button onClick={() => navigate('/')} className="min-h-[44px] bg-brand-600 text-white px-6 rounded-2xl font-bold">חזור לדף הבית</button>
       </div>
     );
   }
@@ -99,68 +95,73 @@ export const SessionManager: React.FC = () => {
     handleStepChange(3);
   };
 
-  const handleReset = () => {
-    if (confirm('האם לאפס את האימון? כל השיבוצים יימחקו.')) {
-      resetSession();
-      setHasManualInventoryEdit(false);
-      handleStepChange(1);
-    }
+  const handleReset = async () => {
+    const ok = await confirmAction({
+      title: 'איפוס אימון',
+      message: 'האם לאפס את האימון הנוכחי? כל השיבוצים בלוח יימחקו.',
+      confirmLabel: 'אפס אימון',
+      tone: 'danger',
+    });
+    if (ok) { resetSession(); setHasManualInventoryEdit(false); handleStepChange(1); }
   };
 
-  if (step === 3) {
-    return (
-      <div className="space-y-6 animate-in fade-in duration-500">
-        {pairingDirty && (
-          <div className="bg-amber-100 border-2 border-amber-200 text-amber-900 p-4 rounded-2xl flex justify-between items-center shadow-sm">
-            <div className="flex items-center gap-3">
-              <AlertTriangle size={24} className="text-amber-600" />
-              <div>
-                <span className="font-black block">נתוני המשתתפים השתנו!</span>
-                <span className="text-xs font-bold opacity-70">מומלץ לערבב מחדש כדי שהשיבוץ יהיה מעודכן.</span>
-              </div>
-            </div>
-            <button onClick={() => confirm('לערבב מחדש?') && handleStepChange(2)} className="bg-amber-600 hover:bg-amber-700 text-white px-4 py-2 rounded-xl text-sm font-black shadow-md">ערבב שוב</button>
-          </div>
-        )}
-        <div className="flex justify-between items-center print:hidden px-2">
-          <button onClick={() => handleStepChange(2)} className="text-sm font-black text-brand-600 hover:text-brand-700 flex items-center gap-2"><ArrowRight size={20} /> חזרה להגדרות</button>
-          <button onClick={handleReset} className="text-sm font-black text-red-500 hover:bg-red-50 px-4 py-2 rounded-xl transition-all flex items-center gap-2"><RotateCcw size={16} /> איפוס אימון</button>
-        </div>
-        <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />
-        <SeaForecastBanner club={currentClubObj} isAdmin={isStaff} compact />
-        <PairingBoard />
-      </div>
-    );
-  }
+  const handleRemixPrompt = async () => {
+    const ok = await confirmAction({
+      title: 'ערבוב מחדש',
+      message: 'נתוני המשתתפים השתנו. לעבור לבחירת ציוד ולשבץ מחדש?',
+      confirmLabel: 'המשך',
+    });
+    if (ok) handleStepChange(2);
+  };
+
+  const clubWxCfg = currentClubObj ? (currentClubObj.weatherConfig || getDefaultWeatherConfig(currentClubObj.id, currentClubObj.label)) : null;
+  const showClubWeather = Boolean(clubWxCfg?.enabled && currentClubObj && computeNextClubSession(currentClubObj));
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      <StepIndicator currentStep={step} onStepClick={handleStepChange} isStep2Disabled={currentSession.presentPersonIds.length === 0} />
+    <div className="max-w-5xl mx-auto space-y-5">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate">{currentClubLabel || 'פעילות'}</h1>
+        {step === 3 && (
+          <button type="button" onClick={handleReset} className="min-h-[44px] px-4 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap">
+            <RotateCcw size={16} /> <span>איפוס אימון</span>
+          </button>
+        )}
+      </div>
+
+      <div className="print:hidden">
+        <StepIndicator currentStep={step} onStepClick={handleStepChange} isStep2Disabled={currentSession.presentPersonIds.length === 0} isStep3Disabled={currentSession.teams.length === 0} />
+      </div>
+
+      {step === 3 && pairingDirty && (
+        <div className="bg-amber-50 border border-amber-200 text-amber-950 p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3 print:hidden">
+          <div className="flex items-center gap-3">
+            <AlertTriangle size={20} className="text-amber-600 shrink-0" />
+            <div>
+              <span className="font-extrabold text-sm block">נתוני המשתתפים השתנו</span>
+              <span className="text-xs font-medium text-amber-800">מומלץ לשבץ מחדש כדי שהלוח יהיה מעודכן.</span>
+            </div>
+          </div>
+          <button onClick={handleRemixPrompt} className="min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white px-4 rounded-xl text-sm font-bold whitespace-nowrap">ערבב שוב</button>
+        </div>
+      )}
+
       <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />
-      <SeaForecastBanner club={currentClubObj} isAdmin={isStaff} compact />
+      {showClubWeather ? <SeaForecastBanner club={currentClubObj} isAdmin={isStaff} compact /> : <MarinaWeatherCard variant="compact" />}
+
       {step === 1 && (
-        <AttendanceList
-          people={clubPeople} presentIds={currentSession.presentPersonIds}
-          whatsappState={whatsappState}
-          onToggle={toggleAttendance} onBulkSelect={setBulkAttendance} onNext={handleAdvanceToEquipment}
-        />
+        <AttendanceList people={clubPeople} presentIds={currentSession.presentPersonIds} whatsappState={whatsappState} onToggle={toggleAttendance} onBulkSelect={setBulkAttendance} onNext={handleAdvanceToEquipment} />
       )}
       {step === 2 && (
         <InventorySelector
-          clubLabel={currentClubLabel}
-          boatDefinitions={boatDefinitions}
-          localInventory={localInventory}
-          allClubPeople={allClubPeople}
-          presentPeople={presentPeople}
-          hasManualEdit={hasManualInventoryEdit}
+          clubLabel={currentClubLabel} boatDefinitions={boatDefinitions} localInventory={localInventory}
+          allClubPeople={allClubPeople} presentPeople={presentPeople} hasManualEdit={hasManualInventoryEdit}
           onInventoryChange={(id, val) => { setHasManualInventoryEdit(true); setLocalInventory((prev) => ({ ...prev, [id]: val })); }}
           onApplyRecommendedInventory={(inv) => { setHasManualInventoryEdit(false); setLocalInventory(inv); }}
-          onToggleParticipant={toggleAttendance}
-          onUpdateParticipantRole={updateMemberRole}
-          onBack={() => handleStepChange(1)}
-          onStartPairing={startPairing}
+          onToggleParticipant={toggleAttendance} onUpdateParticipantRole={updateMemberRole}
+          onBack={() => handleStepChange(1)} onStartPairing={startPairing}
         />
       )}
+      {step === 3 && <PairingBoard />}
     </div>
   );
 };

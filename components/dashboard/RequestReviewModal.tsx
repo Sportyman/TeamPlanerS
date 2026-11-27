@@ -1,19 +1,21 @@
 
 import React, { useState } from 'react';
-import { Role, Gender, GenderLabel, getRoleLabel } from '../../types';
+import { DefaultBoatTypes, Role, Gender, GenderLabel, getRoleLabel } from '../../types';
 import { X, CheckCircle, User, Phone, Mail, Calendar, Info, Star, ShipWheel, MessageSquare, AlertCircle } from 'lucide-react';
 
 interface RequestReviewModalProps {
     request: any;
+    usesSkippers?: boolean;
     onClose: () => void;
     onApprove: (data: any) => void;
 }
 
-export const RequestReviewModal: React.FC<RequestReviewModalProps> = ({ request, onClose, onApprove }) => {
+export const RequestReviewModal: React.FC<RequestReviewModalProps> = ({ request, usesSkippers = true, onClose, onApprove }) => {
     const p = request.profile;
     const [role, setRole] = useState<Role>(request.role || Role.MEMBER);
     const [rank, setRank] = useState(3);
     const [isSkipper, setIsSkipper] = useState(p?.isSkipper || false);
+    const [requiresDouble, setRequiresDouble] = useState(p?.preferredBoatType === DefaultBoatTypes.DOUBLE);
     const [medicalNotes, setMedicalNotes] = useState(p?.medicalNotes || '');
     const [clubSpecificNotes, setClubSpecificNotes] = useState(request.clubSpecificNotes || '');
 
@@ -69,10 +71,17 @@ export const RequestReviewModal: React.FC<RequestReviewModalProps> = ({ request,
                             </div>
                         </div>
 
-                        <div className="flex items-center gap-3 bg-brand-50 p-4 rounded-2xl border border-brand-100">
-                            <input type="checkbox" id="skipperCheck" checked={isSkipper} onChange={e => setIsSkipper(e.target.checked)} className="w-5 h-5 text-brand-600 rounded" />
-                            <label htmlFor="skipperCheck" className="font-bold text-brand-900 flex items-center gap-2 cursor-pointer"><ShipWheel size={20} /> סקיפר / משיט</label>
-                        </div>
+                        {usesSkippers ? (
+                            <div className="flex items-center gap-3 bg-brand-50 p-4 rounded-2xl border border-brand-100">
+                                <input type="checkbox" id="skipperCheck" checked={isSkipper} onChange={e => setIsSkipper(e.target.checked)} className="w-5 h-5 text-brand-600 rounded" />
+                                <label htmlFor="skipperCheck" className="font-bold text-brand-900 flex items-center gap-2 cursor-pointer"><ShipWheel size={20} /> סקיפר / משיט</label>
+                            </div>
+                        ) : (
+                            <div className="flex items-center gap-3 bg-purple-50 p-4 rounded-2xl border border-purple-100">
+                                <input type="checkbox" id="doubleKayakCheck" checked={requiresDouble} onChange={e => setRequiresDouble(e.target.checked)} className="w-5 h-5 text-purple-600 rounded" />
+                                <label htmlFor="doubleKayakCheck" className="font-bold text-purple-900 cursor-pointer">נדרש קיאק זוגי (ליווי מתנדב/מדריך)</label>
+                            </div>
+                        )}
 
                         <div className="space-y-3">
                             <label className="text-xs font-black text-slate-800 uppercase tracking-widest flex items-center gap-2"><AlertCircle size={14} /> הערות רפואיות (גלובלי)</label>
@@ -87,7 +96,7 @@ export const RequestReviewModal: React.FC<RequestReviewModalProps> = ({ request,
                 </div>
 
                 <div className="p-8 bg-slate-50 border-t flex gap-4">
-                    <button onClick={() => onApprove({ role, rank, isSkipper, medicalNotes, clubSpecificNotes })} className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-5 rounded-[2.5rem] font-black text-xl shadow-xl flex items-center justify-center gap-3 transition-all active:scale-95 shadow-emerald-100">
+                    <button onClick={() => onApprove({ role, rank, ...(usesSkippers ? { isSkipper } : requiresDouble ? { preferredBoatType: DefaultBoatTypes.DOUBLE } : {}), medicalNotes, clubSpecificNotes })} className="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white py-5 rounded-[2.5rem] font-black text-xl shadow-xl flex items-center justify-center gap-3 transition-all active:scale-95 shadow-emerald-100">
                         <CheckCircle size={28} /> אשר הצטרפות
                     </button>
                 </div>

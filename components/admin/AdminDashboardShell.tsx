@@ -6,6 +6,7 @@ import { useAdminActions } from '../../hooks/admin/useAdminActions';
 import { addLog } from '../../services/syncService';
 import { Sparkles, ShieldCheck, AlertCircle } from 'lucide-react';
 import { AccessLevel } from '../../types';
+import { confirmAction } from '../../store/useConfirmStore';
 
 export const AdminDashboardShell: React.FC = () => {
   const [selectedUser, setSelectedUser] = useState<{ uid?: string; email: string; name?: string } | null>(null);
@@ -21,21 +22,39 @@ export const AdminDashboardShell: React.FC = () => {
   };
 
   const handleRemoveSuper = async (email: string) => {
-    if (window.confirm(`האם אתה בטוח שברצונך להסיר את הרשאת הניהול של ${email}?`)) {
+    const ok = await confirmAction({
+      title: 'הסרת הרשאת ניהול',
+      message: `האם אתה בטוח שברצונך להסיר את הרשאת הניהול של ${email}?`,
+      confirmLabel: 'הסר',
+      tone: 'danger',
+    });
+    if (ok) {
       addLog(`User ${email} removal requested from Super Admin`, 'WARN');
       await demoteSuper(email);
     }
   };
 
   const handleRemoveClubAdmin = async (uid: string, clubId: string) => {
-    if (window.confirm('האם לבטל את הרשאות הניהול של משתמש זה בחוג? המשתמש יישאר חבר רגיל.')) {
+    const ok = await confirmAction({
+      title: 'ביטול הרשאת ניהול בחוג',
+      message: 'האם לבטל את הרשאות הניהול של משתמש זה בחוג? המשתמש יישאר חבר רגיל.',
+      confirmLabel: 'בטל ניהול',
+      tone: 'danger',
+    });
+    if (ok) {
       addLog(`Removing club admin access for ${uid} in ${clubId}`, 'WARN');
       await updateClubLevel(clubId, uid, AccessLevel.MEMBER);
     }
   };
 
   const handleRevokeGrant = async (grantId: string) => {
-    if (window.confirm('האם לבטל האצלת הרשאה זו?')) {
+    const ok = await confirmAction({
+      title: 'ביטול האצלת הרשאה',
+      message: 'האם לבטל האצלת הרשאה זו?',
+      confirmLabel: 'בטל האצלה',
+      tone: 'danger',
+    });
+    if (ok) {
       await revokeGrantAction(grantId);
     }
   };

@@ -3,6 +3,8 @@ import { db } from '../../firebase';
 import { collection, query, where, doc, getDoc, onSnapshot } from 'firebase/firestore';
 import { Role, Gender, MembershipStatus, ClubID, getRoleLabel } from '../../types';
 import { usePermissions } from '../../hooks/usePermissions';
+import { useAppStore } from '../../store';
+import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 import { Clock, CheckCircle, ArrowRight, UserCircle, Loader2, Eye } from 'lucide-react';
 import { RequestReviewModal } from './RequestReviewModal';
 
@@ -14,6 +16,9 @@ interface MembershipRequestsProps {
 
 export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, onApprove, onBack }) => {
     const { isSuperAdmin } = usePermissions();
+    const { clubs, clubSettings } = useAppStore();
+    const currentClub = clubs.find((c) => c.id === clubId) || { id: clubId, label: '' };
+    const usesSkippers = getClubCapabilities(currentClub, clubSettings[clubId]?.boatDefinitions).usesSkippers;
     const [requests, setRequests] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
     const [reviewingRequest, setReviewingRequest] = useState<any | null>(null);
@@ -124,6 +129,7 @@ export const MembershipRequests: React.FC<MembershipRequestsProps> = ({ clubId, 
             {reviewingRequest && (
                 <RequestReviewModal
                     request={reviewingRequest}
+                    usesSkippers={usesSkippers}
                     onClose={() => setReviewingRequest(null)}
                     onApprove={(data) => {
                         onApprove({ ...reviewingRequest, ...data });

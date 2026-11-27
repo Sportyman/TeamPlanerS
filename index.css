@@ -9,12 +9,39 @@
   --sar: env(safe-area-inset-right);
 }
 
-.safe-area-top {
-  padding-top: var(--sat);
+html, body {
+  font-family: 'Assistant', system-ui, -apple-system, sans-serif;
+  background-color: #FAFCFF;
 }
 
-.safe-area-bottom {
-  padding-bottom: var(--sab);
+.safe-area-top { padding-top: var(--sat); }
+.safe-area-bottom { padding-bottom: var(--sab); }
+
+@keyframes gentleSail {
+  0%, 100% { transform: translateY(0px) rotate(0deg); }
+  50% { transform: translateY(-5px) rotate(-0.6deg); }
+}
+
+@keyframes rippleExpand {
+  0%, 100% { transform: scale(1); opacity: 0.55; }
+  50% { transform: scale(1.05); opacity: 0.25; }
+}
+
+@keyframes windDrift {
+  0%, 100% { transform: translateX(0px); opacity: 0.6; }
+  50% { transform: translateX(-8px); opacity: 0.9; }
+}
+
+.animate-sail { animation: gentleSail 5.5s ease-in-out infinite; }
+.animate-ripple { animation: rippleExpand 4.5s ease-in-out infinite; transform-origin: 185px 515px; }
+.animate-wind { animation: windDrift 6s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-sail,
+  .animate-ripple,
+  .animate-wind {
+    animation: none !important;
+  }
 }
 
 @media print {
@@ -24,10 +51,6 @@
     overflow: visible !important;
     background: white !important;
   }
-  .page-break-inside-avoid {
-    page-break-inside: avoid;
-  }
-  @page {
-    margin: 1cm;
-  }
+  .page-break-inside-avoid { page-break-inside: avoid; }
+  @page { margin: 1cm; }
 }

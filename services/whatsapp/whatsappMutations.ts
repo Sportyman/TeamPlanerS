@@ -60,12 +60,14 @@ export const updateClubPersonRole = async (
   clubId: ClubID,
   person: Person,
   role: Role,
-  isSkipper?: boolean
+  isSkipper?: boolean,
+  preferredBoatType?: string
 ): Promise<Person> => {
   const updated: Person = {
     ...person,
     role,
     isSkipper: isSkipper !== undefined ? isSkipper : person.isSkipper,
+    ...(preferredBoatType !== undefined ? { preferredBoatType } : {}),
   };
   await addPersonToClubCloud(clubId, updated);
   return updated;

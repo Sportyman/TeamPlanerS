@@ -16,12 +16,14 @@ import { useWhatsAppSubscriptions } from './useWhatsAppSubscriptions';
 import { useWhatsAppGroupConfigActions } from './useWhatsAppGroupConfigActions';
 import { usePollDeleteActions } from './usePollDeleteActions';
 import { useSmartRoleLifecycle } from './useSmartRoleLifecycle';
+import { getClubCapabilities } from '../services/clubCapabilitiesService';
 
 const autoCheckedPollByClub = new Map<string, string>();
 
 export const useWhatsAppPolls = () => {
   const [searchParams] = useSearchParams();
-  const { user, activeClub, people, sessions, setBulkAttendance, setPeople, addNotification } = useAppStore();
+  const { user, activeClub, clubs, clubSettings, people, sessions, setBulkAttendance, setPeople, addNotification } = useAppStore();
+  const usesSkippers = useMemo(() => getClubCapabilities(clubs.find((c) => c.id === activeClub) || (activeClub ? { id: activeClub, label: '' } : null), activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined).usesSkippers, [clubs, clubSettings, activeClub]);
   const clubPeople = useMemo(() => people.filter((p) => p.clubId === activeClub), [people, activeClub]);
   const {
     polls, relevantPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig, selectedPollId,
@@ -49,16 +51,16 @@ export const useWhatsAppPolls = () => {
   }, [dedupedMappings, activeClub, clubConfig.linkedGroups, effectiveLinkedGroupIds, votes]);
 
   const baseUnifiedPeople = useMemo(() => mergeClubRosterWithWhatsApp({
-    clubId: activeClub, clubPeople, mappings: clubMappings, summary: null, historicalVotes, keywordRules: clubConfig.keywordRules,
-  }), [activeClub, clubPeople, clubMappings, historicalVotes, clubConfig.keywordRules]);
+    clubId: activeClub, clubPeople, mappings: clubMappings, summary: null, historicalVotes, keywordRules: clubConfig.keywordRules, usesSkippers,
+  }), [activeClub, clubPeople, clubMappings, historicalVotes, clubConfig.keywordRules, usesSkippers]);
 
   const summary = useMemo(() => activePoll ? resolvePollSummary({
     poll: activePoll, votes, mappings: clubMappings, people: baseUnifiedPeople, profilePhotos, config: clubConfig, recentlyChangedVoterIds: recentChangedVoters,
   }) : null, [activePoll, votes, clubMappings, baseUnifiedPeople, profilePhotos, clubConfig, recentChangedVoters]);
 
   const effectiveClubPeople = useMemo(() => mergeClubRosterWithWhatsApp({
-    clubId: activeClub, clubPeople, mappings: clubMappings, summary, historicalVotes, keywordRules: clubConfig.keywordRules,
-  }), [activeClub, clubPeople, clubMappings, summary, historicalVotes, clubConfig.keywordRules]);
+    clubId: activeClub, clubPeople, mappings: clubMappings, summary, historicalVotes, keywordRules: clubConfig.keywordRules, usesSkippers,
+  }), [activeClub, clubPeople, clubMappings, summary, historicalVotes, clubConfig.keywordRules, usesSkippers]);
 
   const voteAlerts = useMemo(() => enrichVoteAlertsWithContacts(rawVoteAlerts, clubMappings, effectiveClubPeople), [rawVoteAlerts, clubMappings, effectiveClubPeople]);
   const syncCandidates = useMemo(() => findAutoSyncCandidates(clubMappings, clubPeople, activeClub || undefined), [clubMappings, clubPeople, activeClub]);
@@ -117,16 +119,16 @@ export const useWhatsAppPolls = () => {
   const availableGroups = useMemo(() => groupCatalog.map((g) => g.name), [groupCatalog]);
   const { linkClubGroup, unlinkClubGroup, saveConfig, setPollColor } = useWhatsAppGroupConfigActions({ activeClub, userId: user?.uid, isLoading, clubConfig, groupCatalog, onNotify: addNotification });
   const { hidePollsFromSite, restoreHiddenPolls, deletePollsPermanently } = usePollDeleteActions({ activeClub, clubConfig, onNotify: addNotification });
-  const { roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion } = useSmartRoleLifecycle({ activeClub, clubPeople, summary, onNotify: addNotification });
+  const { roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion } = useSmartRoleLifecycle({ activeClub, clubPeople, summary, usesSkippers, onNotify: addNotification });
 
-  const updateMemberRole = useCallback(async (person: Person, nextRole: Role, nextIsSkipper?: boolean, nextTags?: string[]) => {
+  const updateMemberRole = useCallback(async (person: Person, nextRole: Role, nextIsSkipper?: boolean, nextTags?: string[], nextPreferredBoatType?: string) => {
     if (!activeClub) return;
     const basePerson = clubPeople.find((p) => p.id === person.id);
     const keepBaseRole = Boolean(activePoll && basePerson && !basePerson.isWhatsAppGroupOnly && basePerson.role !== Role.UNASSIGNED);
     const savedRole = keepBaseRole ? basePerson!.role : nextRole;
-    if (!keepBaseRole || nextIsSkipper !== undefined || nextTags !== undefined) {
+    if (!keepBaseRole || nextIsSkipper !== undefined || nextTags !== undefined || nextPreferredBoatType !== undefined) {
       const patched: Person = { ...(basePerson || person), isWhatsAppGroupOnly: false, ...(nextTags !== undefined ? { tags: nextTags } : {}) };
-      const updated = await updateClubPersonRole(activeClub, patched, savedRole, nextIsSkipper);
+      const updated = await updateClubPersonRole(activeClub, patched, savedRole, nextIsSkipper, nextPreferredBoatType);
       const exists = people.some((p) => p.id === updated.id && p.clubId === activeClub);
       setPeople(exists ? people.map((p) => (p.id === updated.id && p.clubId === activeClub ? updated : p)) : [...people, updated]);
     }
@@ -182,18 +184,15 @@ export const useWhatsAppPolls = () => {
     return guest;
   }, [activeClub, user, people, sessions, setPeople, setBulkAttendance, addNotification]);
 
-  const pollManageActions = useMemo<PollManageActions>(() => ({
-    polls: relevantPolls, unmatchedPolls, hiddenPolls, onHidePolls: hidePollsFromSite, onRestorePolls: restoreHiddenPolls, onDeletePollsPermanent: deletePollsPermanently,
-  }), [relevantPolls, unmatchedPolls, hiddenPolls, hidePollsFromSite, restoreHiddenPolls, deletePollsPermanently]);
+  const pollManageActions = useMemo<PollManageActions>(() => ({ polls: relevantPolls, unmatchedPolls, hiddenPolls, onHidePolls: hidePollsFromSite, onRestorePolls: restoreHiddenPolls, onDeletePollsPermanent: deletePollsPermanently }), [relevantPolls, unmatchedPolls, hiddenPolls, hidePollsFromSite, restoreHiddenPolls, deletePollsPermanently]);
 
   return {
     polls: relevantPolls, unmatchedPolls, hiddenPolls, allPollsCount: polls.length, activePoll, selectedPollId, setSelectedPollId, summary,
-    clubConfig, clubPeople, effectiveClubPeople, mappings: clubMappings, syncCandidates,
-    availableGroups, groupCatalog, linkedGroupItems, voteAlerts,
+    clubConfig, clubPeople, effectiveClubPeople, mappings: clubMappings, syncCandidates, availableGroups, groupCatalog, linkedGroupItems, voteAlerts,
     dismissAlert: useCallback((id: string) => setVoteAlerts((p) => p.filter((a) => a.id !== id)), [setVoteAlerts]),
     clearAlerts: useCallback(() => setVoteAlerts([]), [setVoteAlerts]),
-    isLoading, error, retry, applyPollAttendance, linkVoterToPerson, confirmSyncCandidate,
-    importRosterMembers, unlinkVoter, addGuestFromVoter, saveConfig, setPollColor, linkClubGroup, unlinkClubGroup,
-    updateMemberRole, pollManageActions, roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion,
+    isLoading, error, retry, applyPollAttendance, linkVoterToPerson, confirmSyncCandidate, importRosterMembers, unlinkVoter,
+    addGuestFromVoter, saveConfig, setPollColor, linkClubGroup, unlinkClubGroup, updateMemberRole, pollManageActions,
+    roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion,
   };
 };

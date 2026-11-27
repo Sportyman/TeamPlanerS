@@ -37,8 +37,9 @@ export const mergeClubRosterWithWhatsApp = (params: {
   summary: ResolvedPollSummary | null;
   historicalVotes?: PollVote[];
   keywordRules?: KeywordRule[];
+  usesSkippers?: boolean;
 }): Person[] => {
-  const { clubId, clubPeople, mappings, summary, historicalVotes = [], keywordRules = [] } = params;
+  const { clubId, clubPeople, mappings, summary, historicalVotes = [], keywordRules = [], usesSkippers = true } = params;
   const { people: uniqueClubPeople, aliasToKeepId } = deduplicateClubPeople(clubPeople);
   if (!clubId) return uniqueClubPeople;
 
@@ -84,7 +85,7 @@ export const mergeClubRosterWithWhatsApp = (params: {
       phone: normPhone || cleanWhatsAppPhone(person.phone) || person.phone,
       role: inferredRole,
       photoURL: resolvedPhoto,
-      isSkipper: Boolean(person.isSkipper || (status?.intent === 'ATTENDING' && status.detectedIsSkipper) || (person.role === Role.UNASSIGNED && hist?.detectedIsSkipper)),
+      isSkipper: usesSkippers ? Boolean(person.isSkipper || (status?.intent === 'ATTENDING' && status.detectedIsSkipper) || (person.role === Role.UNASSIGNED && hist?.detectedIsSkipper)) : false,
       tags: Array.from(new Set([...(person.tags || []), ...((status?.intent === 'ATTENDING' && status.detectedTags) || []), ...(person.role === Role.UNASSIGNED && hist?.detectedTags ? hist.detectedTags : [])])),
     };
   });
@@ -121,7 +122,7 @@ export const mergeClubRosterWithWhatsApp = (params: {
     virtualMembers.push({
       id: deterministicId, clubId, name: displayName, gender: Gender.MALE, role: detectedRole,
       rank: detectedRole === Role.INSTRUCTOR ? 5 : detectedRole === Role.VOLUNTEER ? 4 : 3,
-      isSkipper: Boolean(vote?.detectedIsSkipper || hist?.detectedIsSkipper),
+      isSkipper: usesSkippers ? Boolean(vote?.detectedIsSkipper || hist?.detectedIsSkipper) : false,
       phone: normPhone, photoURL: m.profilePicUrl || vote?.profilePicUrl, attendanceCount: 0,
       tags: Array.from(new Set(['קבוצת וואטסאפ', ...(vote?.detectedTags || hist?.detectedTags || [])])),
       isWhatsAppGroupOnly: true,
@@ -141,7 +142,7 @@ export const mergeClubRosterWithWhatsApp = (params: {
     virtualMembers.push({
       id: deterministicId, clubId, name: v.displayName, gender: Gender.MALE, role: detectedRole,
       rank: detectedRole === Role.INSTRUCTOR ? 5 : detectedRole === Role.VOLUNTEER ? 4 : 3,
-      isSkipper: Boolean(v.detectedIsSkipper),
+      isSkipper: usesSkippers ? Boolean(v.detectedIsSkipper) : false,
       phone: normPhone, photoURL: v.profilePicUrl, attendanceCount: 0,
       tags: Array.from(new Set(['קבוצת וואטסאפ', ...(v.detectedTags || [])])),
       isWhatsAppGroupOnly: true,

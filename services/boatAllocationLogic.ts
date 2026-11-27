@@ -48,21 +48,24 @@ export const calculateSessionBoatRecommendation = (
   const singlePersonClusters = clusters.filter((c) => c.size === 1).map((c) => c.members[0]);
   const mustDoubleSingles = singlePersonClusters.filter(personRequiresDouble);
   const volunteerSingles = singlePersonClusters.filter((p) => p.role === Role.VOLUNTEER || p.role === Role.INSTRUCTOR);
-  const independentPassengers = singlePersonClusters.filter((p) => (p.role === Role.MEMBER || p.role === Role.GUEST) && personPrefersSingle(p));
+  const independentPassengers = singlePersonClusters.filter(
+    (p) => (p.role === Role.MEMBER || p.role === Role.GUEST) && !personRequiresDouble(p)
+  );
 
-  // Kayaking-style allocation: DOUBLE (vol + member) + SINGLE buddy pods (never 1 solo!)
+  // Kayaking-style allocation: DOUBLE only for people explicitly defined for DOUBLE (paired with volunteer/instructor) + SINGLE buddy pods
   if (doubleBoat && multiBoats.every((b) => b.capacity <= 2)) {
     const clusterDoubles = multiClusters.reduce((sum, c) => sum + Math.ceil(c.size / 2), 0);
+    const unassignedSingles = singlePersonClusters.filter((p) => p.role === Role.UNASSIGNED && !personRequiresDouble(p));
     const membersNeedingDouble = mustDoubleSingles.filter(
-      (p) => p.role === Role.MEMBER || p.role === Role.GUEST || p.role === Role.UNASSIGNED
+      (p) => p.role !== Role.VOLUNTEER && p.role !== Role.INSTRUCTOR
     );
     const pairedWithVolDoubles = Math.min(membersNeedingDouble.length, volunteerSingles.length);
     const unpairedMustDouble = Math.max(0, membersNeedingDouble.length - volunteerSingles.length);
     const remainingVols = Math.max(0, volunteerSingles.length - pairedWithVolDoubles);
-    const volsWantDouble = volunteerSingles.filter((p) => p.preferredBoatType === doubleBoat.id).length;
+    const volsWantDouble = volunteerSingles.filter(personRequiresDouble).length;
     const extraVolDoublePairs = Math.min(Math.floor(remainingVols / 2), Math.floor(Math.max(0, volsWantDouble - pairedWithVolDoubles) / 2));
 
-    let neededDoubles = clusterDoubles + pairedWithVolDoubles + Math.ceil(unpairedMustDouble / 2) + extraVolDoublePairs;
+    let neededDoubles = clusterDoubles + pairedWithVolDoubles + extraVolDoublePairs;
     let neededSingles = Math.max(0, remainingVols - extraVolDoublePairs * 2) + independentPassengers.length;
 
     // Never send 1 solo boat alone; if only 1 single exists, try converting 1 double into 2 singles (trio) or accompany a double kayak
@@ -72,9 +75,9 @@ export const calculateSessionBoatRecommendation = (
       if (canConvertDoubleToTrio) {
         neededDoubles -= 1;
         neededSingles += 2;
-      } else if (neededDoubles === 0) {
+      } else if (neededDoubles === 0 && volunteerSingles.length + independentPassengers.length + privatePaddlers.length === 1) {
         warnings.push('נותר חותר יחיד בלבד — חובה לצרף לבן זוג או קבוצה (אין יציאה לבד למים).');
-      } else {
+      } else if (neededDoubles > 0) {
         warnings.push('מומלץ שהחותר בקיאק היחיד יצטרף צמוד לקיאק הזוגי כשני כלי שיט יחד.');
       }
     }
@@ -86,7 +89,10 @@ export const calculateSessionBoatRecommendation = (
     else if (neededSingles > 0) recommendedInventory[doubleBoat.id] += Math.ceil(neededSingles / 2);
 
     if (unpairedMustDouble > 0) {
-      warnings.push(`חסרים ${unpairedMustDouble} מתנדבים כדי לשמור על זוג מתנדב+חבר בכל קיאק זוגי.`);
+      warnings.push(`חסרים ${unpairedMustDouble} מתנדבים/מדריכים לשיבוץ קיאק זוגי עבור משתתפים המוגדרים לקיאק זוגי.`);
+    }
+    if (unassignedSingles.length > 0) {
+      warnings.push(`ל-${unassignedSingles.length} משתתפים טרם הוגדר תפקיד (חבר/מתנדב) — יש להגדיר תפקיד לחישוב מדויק.`);
     }
     const totalMustDouble = mustDoubleSingles.length + multiClusters.reduce((s, c) => s + c.size, 0);
     const totalSeats = boatDefinitions.reduce((sum, b) => sum + (recommendedInventory[b.id] || 0) * b.capacity, 0);

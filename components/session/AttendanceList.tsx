@@ -3,6 +3,7 @@ import { Person, Role } from '../../types';
 import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
 import { PersonEditorModal } from '../dashboard/PersonEditorModal';
 import { useAppStore } from '../../store';
+import { usePermissions } from '../../hooks/usePermissions';
 import { addPersonToClubCloud } from '../../services/syncService';
 import { useWhatsAppPolls } from '../../hooks/useWhatsAppPolls';
 import { sortAttendancePeople } from '../../services/whatsapp/rosterMerge';
@@ -11,6 +12,9 @@ import { VoteAlertsBanner } from '../whatsapp/VoteAlertsBanner';
 import { RoleStreakSuggestionsBanner } from '../whatsapp/RoleStreakSuggestionsBanner';
 import { AttendancePersonCard } from './AttendancePersonCard';
 import { AttendanceToolbar, SortType } from './AttendanceToolbar';
+import { ParticipantContactSheet } from './ParticipantContactSheet';
+import { getClubCapabilities } from '../../services/clubCapabilitiesService';
+import { getDefaultBoatDefs } from '../../services/clubEquipmentService';
 
 type WhatsAppHookState = ReturnType<typeof useWhatsAppPolls>;
 
@@ -26,11 +30,13 @@ interface AttendanceListProps {
 export const AttendanceList: React.FC<AttendanceListProps> = ({
   people, presentIds, whatsappState, onToggle, onBulkSelect, onNext,
 }) => {
-  const { clubSettings, activeClub, attendanceHistories, undoAttendance, addNotification } = useAppStore();
+  const { clubs, clubSettings, activeClub, attendanceHistories, undoAttendance, addNotification } = useAppStore();
+  const { canViewPhones, canViewMedical } = usePermissions();
   const [sortBy, setSortBy] = useState<SortType>('ATTENDANCE');
   const [search, setSearch] = useState('');
   const [showUnchecked, setShowUnchecked] = useState(false);
   const [isAddingQuickly, setIsAddingQuickly] = useState(false);
+  const [inspectPerson, setInspectPerson] = useState<Person | null>(null);
   const [sectionFlash, setSectionFlash] = useState(false);
   const [flashIds, setFlashIds] = useState<Set<string>>(new Set());
   const prevAlertIdRef = useRef<string | null>(null);
@@ -45,8 +51,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
 
   useEffect(() => {
     const newestId = voteAlerts[0]?.id || null;
-    if (!newestId) return;
-    if (prevAlertIdRef.current === newestId) return;
+    if (!newestId || prevAlertIdRef.current === newestId) return;
     prevAlertIdRef.current = newestId;
     const ids = new Set(voteAlerts.slice(0, 4).map((a) => a.personId).filter((id): id is string => Boolean(id)));
     setFlashIds(ids);
@@ -81,7 +86,10 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
     mems: displayPeople.filter((p) => presentIds.includes(p.id) && p.role === Role.MEMBER).length,
     skippers: displayPeople.filter((p) => presentIds.includes(p.id) && p.isSkipper).length,
   };
-  const boatDefs = activeClub ? (clubSettings[activeClub]?.boatDefinitions || []) : [];
+  const storedDefs = activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined;
+  const activeClubObj = activeClub ? (clubs.find((c) => c.id === activeClub) || { id: activeClub, label: '' }) : null;
+  const boatDefs = storedDefs && storedDefs.length > 0 ? storedDefs : activeClub ? getDefaultBoatDefs(activeClub, activeClubObj?.label) : [];
+  const capabilities = getClubCapabilities(activeClubObj, boatDefs);
   const clubHist = activeClub ? (attendanceHistories[activeClub] || []) : [];
   const lastUndoLabel = clubHist.length > 0 ? clubHist[clubHist.length - 1].label : undefined;
 
@@ -95,7 +103,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
   };
 
   return (
-    <div className="bg-white p-6 rounded-[2.5rem] shadow-sm border border-slate-200 space-y-5">
+    <div className="bg-white p-4 sm:p-6 rounded-3xl shadow-sm border border-slate-200/90 space-y-5">
       <SessionPollBar
         activeClub={activeClub || ''} polls={polls} unmatchedPolls={unmatchedPolls} activePoll={activePoll} summary={summary} people={displayPeople}
         presentIds={presentIds} linkedGroups={clubConfig.linkedGroups} availableGroups={availableGroups}
@@ -109,21 +117,26 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
 
       <AttendanceToolbar
         stats={stats} presentCount={presentIds.length} totalCount={displayPeople.length}
-        sortBy={sortBy} search={search} canUndo={clubHist.length > 0} undoLabel={lastUndoLabel}
+        sortBy={sortBy} search={search} canUndo={clubHist.length > 0} undoLabel={lastUndoLabel} showSkipper={capabilities.usesSkippers}
         onSortChange={setSortBy} onSearchChange={setSearch} onAddQuick={() => setIsAddingQuickly(true)}
         onSelectAll={() => onBulkSelect(displayPeople.map((p) => p.id), 'בחירת כל המשתתפים')}
         onClearAll={() => onBulkSelect([], 'ניקוי כל הבחירות')} onUndo={handleUndo}
       />
 
       {checkedPeople.length > 0 && (
-        <div className={`space-y-2.5 rounded-2xl p-3 -mx-3 transition-colors duration-700 ${sectionFlash ? 'bg-sky-100 border border-sky-300 shadow-xs' : 'border border-transparent'}`}>
+        <div className={`space-y-2.5 rounded-2xl p-2.5 sm:p-3 transition-colors duration-500 ${sectionFlash ? 'bg-sky-100 border border-sky-300' : 'border border-transparent'}`}>
           <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500 tabular-nums">
             <span>מסומנים להיום ({checkedPeople.length})</span>
             {sectionFlash && <span className="text-sky-700 font-extrabold">עודכן אוטומטית מהסקר</span>}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {checkedPeople.map((person) => (
-              <AttendancePersonCard key={person.id} person={person} isPresent isLiveFlash={flashIds.has(person.id)} pollStatus={summary?.personStatusMap[person.id]} onToggle={onToggle} onQuickSave={updateMemberRole} />
+              <AttendancePersonCard
+                key={person.id} person={person} isPresent isLiveFlash={flashIds.has(person.id)}
+                pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers}
+                tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
+                onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
+              />
             ))}
           </div>
         </div>
@@ -132,7 +145,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
       {uncheckedPeople.length > 0 && (
         <div className="space-y-3">
           {checkedPeople.length > 0 && (
-            <button type="button" onClick={() => setShowUnchecked((v) => !v)} className="w-full flex items-center gap-3 py-1 text-xs font-bold text-slate-500 hover:text-slate-800 group">
+            <button type="button" onClick={() => setShowUnchecked((v) => !v)} className="w-full min-h-[44px] flex items-center gap-3 py-1 text-xs font-bold text-slate-500 hover:text-slate-800 group">
               <div className="h-px bg-slate-200 flex-1 group-hover:bg-slate-300" />
               <span className="flex items-center gap-1 whitespace-nowrap tabular-nums">
                 {isUncheckedVisible ? `הסתר משתתפים שלא אישרו הגעה (${uncheckedPeople.length})` : `משתתפים שלא אישרו הגעה (${uncheckedPeople.length})`}
@@ -142,21 +155,32 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
             </button>
           )}
           {isUncheckedVisible && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
               {uncheckedPeople.map((person) => (
-                <AttendancePersonCard key={person.id} person={person} isPresent={false} isLiveFlash={flashIds.has(person.id)} pollStatus={summary?.personStatusMap[person.id]} onToggle={onToggle} onQuickSave={updateMemberRole} />
+                <AttendancePersonCard
+                  key={person.id} person={person} isPresent={false} isLiveFlash={flashIds.has(person.id)}
+                  pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers}
+                  tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
+                  onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
+                />
               ))}
             </div>
           )}
         </div>
       )}
 
-      <div className="mt-6 flex justify-end">
-        <button onClick={onNext} disabled={presentIds.length === 0} className="w-full md:w-auto bg-brand-600 disabled:opacity-50 hover:bg-brand-500 text-white px-10 py-4 rounded-2xl font-black text-xl shadow-xl flex items-center justify-center gap-3 transition-all active:scale-95">
-          הבא: ציוד <ArrowLeft size={24} />
+      <div className="pt-2 flex justify-end">
+        <button
+          onClick={onNext}
+          disabled={presentIds.length === 0}
+          className="w-full md:w-auto min-h-[48px] bg-brand-600 disabled:opacity-50 hover:bg-brand-700 text-white px-8 py-3 rounded-2xl font-extrabold text-base sm:text-lg shadow-lg flex items-center justify-center gap-2.5 transition-all active:scale-[0.99] whitespace-nowrap"
+        >
+          <span>הבא: ציוד ושיבוץ</span>
+          <ArrowLeft size={20} />
         </button>
       </div>
 
+      <ParticipantContactSheet person={inspectPerson} canViewPhones={canViewPhones} canViewMedical={canViewMedical} onClose={() => setInspectPerson(null)} />
       {isAddingQuickly && <PersonEditorModal allPeople={displayPeople} boatDefinitions={boatDefs} onClose={() => setIsAddingQuickly(false)} onSave={handleQuickSaveNew} />}
     </div>
   );

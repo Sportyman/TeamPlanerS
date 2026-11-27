@@ -7,13 +7,26 @@ import { UserProfile, Gender } from '../../types';
 import { Save, LogOut, UserCircle2, Calendar } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePermissions } from '../../hooks/usePermissions';
+import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 import { ProfileFormFields } from './ProfileFormFields';
+import { confirmAction } from '../../store/useConfirmStore';
 
 export const ProfileSetup: React.FC = () => {
-  const { user, userProfile, memberships, setUserProfile, logout, refreshMemberships, pendingInvite, setPendingInvite, setActiveClub } = useAppStore();
+  const { user, userProfile, memberships, clubs, clubSettings, activeClub, setUserProfile, logout, refreshMemberships, pendingInvite, setPendingInvite, setActiveClub } = useAppStore();
   const { isSuperAdmin } = usePermissions();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
+
+  const targetClubId = pendingInvite?.clubId || searchParams.get('clubId') || activeClub;
+  const targetClub = targetClubId ? (clubs.find((c) => c.id === targetClubId) || { id: targetClubId, label: '' }) : null;
+  const targetDefs = targetClubId ? clubSettings[targetClubId]?.boatDefinitions : undefined;
+  const hasAnySailingMembership = !pendingInvite && memberships.some((m) => {
+    const c = clubs.find((cl) => cl.id === m.clubId) || { id: m.clubId, label: '' };
+    return getClubCapabilities(c, clubSettings[m.clubId]?.boatDefinitions).usesSkippers;
+  });
+  const showSkipperField = Boolean(
+    getClubCapabilities(targetClub, targetDefs).usesSkippers || hasAnySailingMembership || isSuperAdmin
+  );
 
   const [firstName, setFirstName] = useState(userProfile?.firstName || '');
   const [lastName, setLastName] = useState(userProfile?.lastName || '');
@@ -112,7 +125,12 @@ export const ProfileSetup: React.FC = () => {
   };
 
   const handleSwitchAccount = async () => {
-      if (confirm('החלף משתמש?')) {
+      const ok = await confirmAction({
+          title: 'החלפת משתמש',
+          message: 'האם להתנתק ולהחליף משתמש?',
+          confirmLabel: 'החלף משתמש',
+      });
+      if (ok) {
           await logout();
           navigate('/login');
       }
@@ -139,6 +157,7 @@ export const ProfileSetup: React.FC = () => {
                 gender={gender} setGender={setGender}
                 primaryPhone={primaryPhone} setPrimaryPhone={setPrimaryPhone}
                 isSkipper={isSkipper} setIsSkipper={setIsSkipper}
+                showSkipperField={showSkipperField}
             />
 
             <div className="text-right">
@@ -151,7 +170,7 @@ export const ProfileSetup: React.FC = () => {
                 <textarea value={medicalNotes} onChange={e => setMedicalNotes(e.target.value)} className="w-full border rounded-xl p-3 outline-none text-right focus:border-brand-500 h-24" placeholder="רגישויות, מוגבלויות או כל דבר שחשוב שצוות האימון ידע..." />
             </div>
 
-            {error && <div className="text-red-500 text-sm font-bold text-center animate-bounce">{error}</div>}
+            {error && <div className="text-red-600 text-sm font-bold text-center">{error}</div>}
 
             <button type="submit" disabled={loading} className="w-full bg-brand-600 hover:bg-brand-700 text-white font-black py-4 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2 disabled:opacity-50">
                 {loading ? 'שומר...' : <><Save size={20} /> שמור וסיים</>}

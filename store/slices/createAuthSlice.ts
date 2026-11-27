@@ -7,6 +7,7 @@ import { fetchGlobalConfig } from '../../services/syncService';
 import { fetchUserAccessGrants } from '../../services/auth/accessGrantService';
 import { clearProfileMemCache } from '../../services/membershipHydration';
 import { isGrantActive } from '../../services/auth/rbacService';
+import { canUserAccessClub } from '../../services/auth/clubVisibilityService';
 import { UserProfile, ClubMembership, UserPermission, ClubID, AccessLevel } from '../../types';
 import { AccessGrant, ManagementTier } from '../../types/rbac';
 
@@ -128,18 +129,30 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
         getUserMemberships(uid),
         fetchUserAccessGrants(uid, currentEmail),
       ]);
-      const { user, superAdmins, protectedAdmins } = get();
+      const { user, superAdmins, protectedAdmins, clubs, activeClub } = get();
       const email = user?.email?.toLowerCase() || currentEmail;
       const isOwner = email === APP_OWNER_EMAIL || protectedAdmins.some((a) => a.toLowerCase() === email);
       const hasGlobalGrant = accessGrants.some(
         (g) => isGrantActive(g) && g.scope.type === 'GLOBAL' && g.tier >= ManagementTier.GLOBAL_ADMIN
       );
       const isSuperAdmin = isOwner || hasGlobalGrant || superAdmins.some((a) => a.toLowerCase() === email);
+
+      const activeStillPermitted = canUserAccessClub({
+        clubId: activeClub,
+        userEmail: email,
+        isSuperAdmin,
+        isOwner,
+        memberships,
+        accessGrants,
+        clubs,
+      });
+
       set({
         userProfile: profile,
         memberships,
         accessGrants,
         user: user ? { ...user, isAdmin: isSuperAdmin, isOwner } : user,
+        activeClub: activeStillPermitted ? activeClub : null,
         isLoadingResources: false,
       });
     } catch (e) {

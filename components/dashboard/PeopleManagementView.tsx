@@ -9,6 +9,8 @@ import { PeopleTable } from './PeopleTable';
 import { PersonEditorModal } from './PersonEditorModal';
 import { GroupLinkSelect } from '../whatsapp/GroupLinkSelect';
 import { RoleStreakSuggestionsBanner } from '../whatsapp/RoleStreakSuggestionsBanner';
+import { useAppStore } from '../../store';
+import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 
 interface PeopleManagementViewProps {
   activeClub: ClubID;
@@ -32,6 +34,10 @@ export const PeopleManagementView: React.FC<PeopleManagementViewProps> = ({
   const [editingPerson, setEditingPerson] = useState<Person | null>(null);
   const [isAdding, setIsAdding] = useState(false);
   const handledHighlightRef = React.useRef<string | null>(null);
+
+  const { clubs } = useAppStore();
+  const currentClub = clubs.find((c) => c.id === activeClub) || { id: activeClub, label: '' };
+  const { usesSkippers } = getClubCapabilities(currentClub, boatDefinitions);
 
   const {
     effectiveClubPeople, clubConfig, availableGroups, mappings, linkClubGroup, importRosterMembers,
@@ -116,7 +122,7 @@ export const PeopleManagementView: React.FC<PeopleManagementViewProps> = ({
         <input type="text" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="חיפוש לפי שם או טלפון..." className="w-full pr-9 pl-3 py-2.5 text-sm bg-white border border-slate-200 rounded-xl focus:outline-none focus:border-brand-500" />
       </div>
 
-      <PeopleTable people={unifiedPeople} onEdit={setEditingPerson} onDelete={onDelete} onPromoteWhatsAppMember={handlePromote} />
+      <PeopleTable people={unifiedPeople} showSkipper={usesSkippers} onEdit={setEditingPerson} onDelete={onDelete} onPromoteWhatsAppMember={handlePromote} />
 
       {(isAdding || editingPerson) && (
         <PersonEditorModal

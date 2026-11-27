@@ -7,11 +7,13 @@ import { ArrowLeft, Link2, Save } from 'lucide-react';
 
 interface WhatsAppSettingsTabProps {
   config: ClubWhatsAppConfig;
+  showSkipper?: boolean;
   onSave: (config: ClubWhatsAppConfig) => Promise<void>;
 }
 
 export const WhatsAppSettingsTab: React.FC<WhatsAppSettingsTabProps> = ({
   config,
+  showSkipper = true,
   onSave,
 }) => {
   const [rules, setRules] = useState<KeywordRule[]>(config.keywordRules || DEFAULT_KEYWORD_RULES);
@@ -51,7 +53,7 @@ export const WhatsAppSettingsTab: React.FC<WhatsAppSettingsTabProps> = ({
         </Link>
       </div>
 
-      <KeywordRulesEditor rules={rules} onChange={setRules} />
+      <KeywordRulesEditor rules={rules} showSkipper={showSkipper} onChange={setRules} />
 
       <div className="flex justify-end">
         <button

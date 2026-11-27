@@ -14,6 +14,7 @@ interface AttendanceToolbarProps {
   search: string;
   canUndo: boolean;
   undoLabel?: string;
+  showSkipper?: boolean;
   onSortChange: (sort: SortType) => void;
   onSearchChange: (val: string) => void;
   onAddQuick: () => void;
@@ -23,7 +24,7 @@ interface AttendanceToolbarProps {
 }
 
 export const AttendanceToolbar: React.FC<AttendanceToolbarProps> = ({
-  stats, presentCount, totalCount, sortBy, search, canUndo, undoLabel,
+  stats, presentCount, totalCount, sortBy, search, canUndo, undoLabel, showSkipper = true,
   onSortChange, onSearchChange, onAddQuick, onSelectAll, onClearAll, onUndo,
 }) => (
   <div className="flex flex-col gap-4">
@@ -39,7 +40,7 @@ export const AttendanceToolbar: React.FC<AttendanceToolbarProps> = ({
           <span className="text-orange-700">מתנדבים: {stats.vols}</span>
           <span aria-hidden="true">·</span>
           <span className="text-sky-700">חברים: {stats.mems}</span>
-          {stats.skippers > 0 && (<><span aria-hidden="true">·</span><span className="text-blue-700">מפקדי סירה: {stats.skippers}</span></>)}
+          {showSkipper && stats.skippers > 0 && (<><span aria-hidden="true">·</span><span className="text-blue-700">מפקדי סירה: {stats.skippers}</span></>)}
           <span aria-hidden="true">·</span>
           <span className="text-slate-900">סה"כ מסומנים: {presentCount} / {totalCount}</span>
         </div>

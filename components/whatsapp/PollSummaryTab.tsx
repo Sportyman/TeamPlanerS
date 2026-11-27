@@ -12,6 +12,7 @@ interface PollSummaryTabProps {
   summary: ResolvedPollSummary;
   people: Person[];
   voteAlerts: VoteChangeAlert[];
+  showSkipper?: boolean;
   onLinkVoter: (voter: ResolvedVoter, personId: string) => Promise<void>;
   onAddGuest: (voter: ResolvedVoter, persistToClub: boolean) => Promise<any>;
   onUpdatePersonRole: (person: Person, role: Role, isSkipper?: boolean) => Promise<void>;
@@ -25,7 +26,7 @@ const INTENT_LABELS: Record<string, { label: string; className: string }> = {
 };
 
 export const PollSummaryTab: React.FC<PollSummaryTabProps> = ({
-  summary, people, voteAlerts, onLinkVoter, onAddGuest, onUpdatePersonRole,
+  summary, people, voteAlerts, showSkipper = true, onLinkVoter, onAddGuest, onUpdatePersonRole,
 }) => {
   const [filter, setFilter] = useState<SummaryFilter>('ALL');
   const [quickSelect, setQuickSelect] = useState<Record<string, string>>({});
@@ -76,6 +77,7 @@ export const PollSummaryTab: React.FC<PollSummaryTabProps> = ({
               intentClassName={INTENT_LABELS[voter.intent].className}
               people={people}
               chosenId={quickSelect[voter.voterId] || voter.suggestedPerson?.id || ''}
+              showSkipper={showSkipper}
               onSelectPersonId={(id) => setQuickSelect((p) => ({ ...p, [voter.voterId]: id }))}
               onLinkVoter={onLinkVoter}
               onAddGuest={onAddGuest}
@@ -133,10 +135,12 @@ export const PollSummaryTab: React.FC<PollSummaryTabProps> = ({
                               <option value={Role.INSTRUCTOR}>{getRoleLabel(Role.INSTRUCTOR, person.gender)}</option>
                               <option value={Role.GUEST}>{getRoleLabel(Role.GUEST, person.gender)}</option>
                             </select>
-                            <label className="flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
-                              <input type="checkbox" checked={Boolean(person.isSkipper)} onChange={(e) => onUpdatePersonRole(person, voter.effectiveRole, e.target.checked)} className="rounded border-slate-300" />
-                              <span>סקיפר</span>
-                            </label>
+                            {showSkipper && (
+                              <label className="flex items-center gap-1 text-[11px] text-slate-600 cursor-pointer">
+                                <input type="checkbox" checked={Boolean(person.isSkipper)} onChange={(e) => onUpdatePersonRole(person, voter.effectiveRole, e.target.checked)} className="rounded border-slate-300" />
+                                <span>סקיפר</span>
+                              </label>
+                            )}
                           </div>
                           {voter.effectiveRole !== person.role && person.role !== Role.UNASSIGNED ? (
                             <div className="text-[11px] text-amber-700">לפי הסקר · קבוע בחוג: {getRoleLabel(person.role, person.gender)}</div>
@@ -146,7 +150,7 @@ export const PollSummaryTab: React.FC<PollSummaryTabProps> = ({
                         </div>
                       ) : (
                         <span className="font-semibold text-slate-700">
-                          {getRoleLabel(voter.effectiveRole, Gender.MALE)}{voter.detectedIsSkipper ? ' · מפקד סירה' : ''}
+                          {getRoleLabel(voter.effectiveRole, Gender.MALE)}{showSkipper && voter.detectedIsSkipper ? ' · מפקד סירה' : ''}
                         </span>
                       )}
                     </td>

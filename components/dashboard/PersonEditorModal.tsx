@@ -1,9 +1,11 @@
 
 import React, { useState } from 'react';
-import { Person, Role, Gender, BoatDefinition, GenderPrefType, GenderPrefLabels, getRoleLabel } from '../../types';
+import { DefaultBoatTypes, Person, Role, Gender, BoatDefinition, GenderPrefType, GenderPrefLabels, getRoleLabel } from '../../types';
 import { X, Save, AlertOctagon } from 'lucide-react';
 import { RelationshipManager } from './RelationshipManager';
 import { ProfileFormFields } from '../profile/ProfileFormFields';
+import { useAppStore } from '../../store';
+import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 
 interface PersonEditorModalProps {
     person?: Person | null;
@@ -16,6 +18,9 @@ interface PersonEditorModalProps {
 export const PersonEditorModal: React.FC<PersonEditorModalProps> = ({ 
     person, allPeople, boatDefinitions, onClose, onSave 
 }) => {
+    const { activeClub, clubs } = useAppStore();
+    const currentClub = clubs.find((c) => c.id === activeClub) || (activeClub ? { id: activeClub, label: '' } : null);
+    const capabilities = getClubCapabilities(currentClub, boatDefinitions);
     const isEdit = !!person;
     const [firstName, setFirstName] = useState(person?.firstName || person?.name?.split(' ')[0] || '');
     const [lastName, setLastName] = useState(person?.lastName || person?.name?.split(' ').slice(1).join(' ') || '');
@@ -85,13 +90,16 @@ export const PersonEditorModal: React.FC<PersonEditorModalProps> = ({
                         firstName={firstName} setFirstName={setFirstName}
                         lastName={lastName} setLastName={setLastName}
                         contactEmail={formData.id?.includes('@') ? formData.id : ''}
-                        setContactEmail={() => {}} // Read-only for admin in this quick editor
+                        setContactEmail={() => {}}
                         gender={formData.gender || Gender.MALE} setGender={val => setFormData({...formData, gender: val})}
                         primaryPhone={formData.phone || ''} setPrimaryPhone={val => setFormData({...formData, phone: val})}
-                        isSkipper={formData.isSkipper || false} setIsSkipper={val => setFormData({...formData, isSkipper: val})}
+                        isSkipper={capabilities.usesSkippers ? Boolean(formData.isSkipper) : false}
+                        setIsSkipper={val => setFormData({...formData, isSkipper: val})}
+                        showSkipperField={capabilities.usesSkippers}
+                        showEmailField={Boolean(formData.id?.includes('@'))}
                     />
                     
-                    <div className="grid grid-cols-2 gap-4">
+                    <div className={`grid grid-cols-2 ${capabilities.usesBoatPreference && boatDefinitions.length > 0 ? 'sm:grid-cols-3' : ''} gap-4`}>
                         <div>
                             <label className="block text-sm font-bold text-slate-700 mb-1">תפקיד</label>
                             <select value={formData.role} onChange={e => setFormData({...formData, role: e.target.value as Role})} className="w-full border rounded-lg p-2">
@@ -102,6 +110,22 @@ export const PersonEditorModal: React.FC<PersonEditorModalProps> = ({
                             <label className="block text-sm font-bold text-slate-700 mb-1">דירוג (1-5)</label>
                             <input type="number" min="1" max="5" value={formData.rank} onChange={e => setFormData({...formData, rank: Number(e.target.value)})} className="w-full border rounded-lg p-2" />
                         </div>
+                        {capabilities.usesBoatPreference && boatDefinitions.length > 0 && (
+                            <div className="col-span-2 sm:col-span-1">
+                                <label className="block text-sm font-bold text-slate-700 mb-1">העדפת כלי שיט</label>
+                                <select value={formData.preferredBoatType || ''} onChange={e => setFormData({...formData, preferredBoatType: e.target.value})} className="w-full border rounded-lg p-2 bg-white">
+                                    <option value="">{capabilities.domain === 'KAYAK' ? 'קיאק יחיד (ברירת מחדל)' : 'אוטומטי (לפי תפקיד)'}</option>
+                                    {boatDefinitions.map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                            {capabilities.domain === 'KAYAK' && b.id === DefaultBoatTypes.DOUBLE ? `${b.label} (+ מתנדב/מדריך)` : b.label}
+                                        </option>
+                                    ))}
+                                </select>
+                                {capabilities.domain === 'KAYAK' && (
+                                    <p className="text-[11px] text-slate-500 mt-1">קיאק זוגי משובץ רק בהגדרה מפורשת, בליווי מתנדב או מדריך.</p>
+                                )}
+                            </div>
+                        )}
                     </div>
 
                     <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-3">
@@ -123,7 +147,7 @@ export const PersonEditorModal: React.FC<PersonEditorModalProps> = ({
                         <label className="block text-sm font-bold text-slate-700 mb-1">תגיות</label>
                         <div className="border rounded-lg p-2 flex flex-wrap gap-2 min-h-[42px]">
                             {formData.tags?.map(t => <span key={t} className="bg-slate-100 text-slate-600 px-2 py-0.5 rounded text-xs flex items-center gap-1">{t}<button type="button" onClick={() => setFormData({...formData, tags: formData.tags?.filter(x => x !== t)})}><X size={12}/></button></span>)}
-                            <input type="text" value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={handleAddTag} className="flex-1 outline-none text-sm min-w-[100px]" placeholder="הוסף תגית..." />
+                            <input type="text" value={tagInput} onChange={e => setTagInput(e.target.value)} onKeyDown={handleAddTag} className="flex-1 outline-none text-sm min-w-[100px]" placeholder={capabilities.tagsPlaceholder} />
                         </div>
                     </div>
 
@@ -133,7 +157,7 @@ export const PersonEditorModal: React.FC<PersonEditorModalProps> = ({
                             <div className="max-h-32 overflow-y-auto divide-y divide-slate-200/70 bg-white border border-slate-200 rounded-lg text-xs">
                                 {person.activityHistory.slice(0, 12).map((h, idx) => (
                                     <div key={`${h.date}_${idx}`} className="px-2.5 py-1.5 flex items-center justify-between gap-2">
-                                        <span className="font-semibold text-slate-800 truncate">{getRoleLabel(h.role, formData.gender || Gender.MALE)}{h.isSkipper ? ' · סקיפר' : ''}{h.pollQuestion ? ` · ${h.pollQuestion}` : ''}</span>
+                                        <span className="font-semibold text-slate-800 truncate">{getRoleLabel(h.role, formData.gender || Gender.MALE)}{capabilities.usesSkippers && h.isSkipper ? ' · סקיפר' : ''}{h.pollQuestion ? ` · ${h.pollQuestion}` : ''}</span>
                                         <span className="text-slate-500 tabular-nums shrink-0">{h.date}</span>
                                     </div>
                                 ))}

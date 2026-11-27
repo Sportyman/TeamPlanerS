@@ -11,6 +11,7 @@ interface PollVoterMobileCardProps {
   intentClassName: string;
   people: Person[];
   chosenId: string;
+  showSkipper?: boolean;
   onSelectPersonId: (personId: string) => void;
   onLinkVoter: (voter: ResolvedVoter, personId: string) => Promise<void>;
   onAddGuest: (voter: ResolvedVoter, persistToClub: boolean) => Promise<any>;
@@ -23,6 +24,7 @@ export const PollVoterMobileCard: React.FC<PollVoterMobileCardProps> = ({
   intentClassName,
   people,
   chosenId,
+  showSkipper = true,
   onSelectPersonId,
   onLinkVoter,
   onAddGuest,
@@ -66,7 +68,7 @@ export const PollVoterMobileCard: React.FC<PollVoterMobileCardProps> = ({
         ) : (
           <div className="text-slate-600">
             זיהוי אוטומטי מהסקר: <strong className="text-slate-800">{getRoleLabel(voter.effectiveRole, Gender.MALE)}</strong>
-            {voter.detectedIsSkipper ? ' · מפקד סירה' : ''}
+            {showSkipper && voter.detectedIsSkipper ? ' · מפקד סירה' : ''}
           </div>
         )}
       </div>
@@ -86,19 +88,21 @@ export const PollVoterMobileCard: React.FC<PollVoterMobileCardProps> = ({
               <option value={Role.INSTRUCTOR}>{getRoleLabel(Role.INSTRUCTOR, person.gender)}</option>
               <option value={Role.GUEST}>{getRoleLabel(Role.GUEST, person.gender)}</option>
             </select>
-            <button
-              type="button"
-              onClick={() => onUpdatePersonRole(person, voter.effectiveRole, !person.isSkipper)}
-              aria-pressed={Boolean(person.isSkipper)}
-              className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 min-h-[44px] shrink-0 transition-colors ${
-                person.isSkipper
-                  ? 'border-blue-600 bg-blue-50 text-blue-800'
-                  : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              <Anchor size={14} />
-              <span>סקיפר</span>
-            </button>
+            {showSkipper && (
+              <button
+                type="button"
+                onClick={() => onUpdatePersonRole(person, voter.effectiveRole, !person.isSkipper)}
+                aria-pressed={Boolean(person.isSkipper)}
+                className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-1.5 min-h-[44px] shrink-0 transition-colors ${
+                  person.isSkipper
+                    ? 'border-blue-600 bg-blue-50 text-blue-800'
+                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                }`}
+              >
+                <Anchor size={14} />
+                <span>סקיפר</span>
+              </button>
+            )}
           </div>
           {voter.effectiveRole !== person.role && person.role !== Role.UNASSIGNED ? (
             <div className="text-xs text-amber-700 font-medium">

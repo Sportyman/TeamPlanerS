@@ -6,12 +6,13 @@ import { usePermissions } from '../../hooks/usePermissions';
 
 interface PeopleTableProps {
   people: Person[];
+  showSkipper?: boolean;
   onEdit: (person: Person) => void;
   onDelete: (id: string) => void;
   onPromoteWhatsAppMember?: (person: Person) => void;
 }
 
-export const PeopleTable: React.FC<PeopleTableProps> = ({ people, onEdit, onDelete, onPromoteWhatsAppMember }) => {
+export const PeopleTable: React.FC<PeopleTableProps> = ({ people, showSkipper = true, onEdit, onDelete, onPromoteWhatsAppMember }) => {
   const { canViewPhones } = usePermissions();
   const getRankColor = (rank: number) => {
     if (rank <= 2) return 'text-red-500';
@@ -50,7 +51,7 @@ export const PeopleTable: React.FC<PeopleTableProps> = ({ people, onEdit, onDele
                     <div className="flex items-center gap-1.5">
                       <span className="font-bold text-slate-900 truncate">{person.name}</span>
                       {person.role === Role.UNASSIGNED && <span className="text-amber-600 font-black" title="נדרשת השלמת תפקיד">*</span>}
-                      {person.isSkipper && <ShipWheel size={14} className="text-blue-700 shrink-0" />}
+                      {showSkipper && person.isSkipper && <ShipWheel size={14} className="text-blue-700 shrink-0" />}
                     </div>
                     <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1.5 flex-wrap tabular-nums">
                       <span className={`md:hidden font-bold ${getRoleColor(person.role)}`}>{getRoleLabel(person.role, person.gender)}</span>

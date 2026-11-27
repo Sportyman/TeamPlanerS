@@ -14,16 +14,17 @@ export interface PairingCluster {
 export const personRequiresPrivate = (p: Person): boolean =>
   p.preferredBoatType === DefaultBoatTypes.PRIVATE;
 
-export const personPrefersSingle = (p: Person): boolean =>
-  p.preferredBoatType === DefaultBoatTypes.SINGLE ||
-  (p.tags || []).some((t) => t.includes('חותר עצמאי'));
-
 export const personRequiresDouble = (p: Person): boolean => {
   if (personRequiresPrivate(p)) return false;
   if (p.preferredBoatType === DefaultBoatTypes.DOUBLE) return true;
-  if (personPrefersSingle(p)) return false;
-  return p.role === Role.MEMBER || p.role === Role.GUEST || p.role === Role.UNASSIGNED;
+  return (p.tags || []).some((t) => t.includes('קיאק זוגי') || t.includes('קייאק זוגי') || t.includes('זוגי'));
 };
+
+export const personPrefersSingle = (p: Person): boolean =>
+  !personRequiresPrivate(p) &&
+  !personRequiresDouble(p) &&
+  (p.preferredBoatType === DefaultBoatTypes.SINGLE ||
+    (p.tags || []).some((t) => t.includes('חותר עצמאי')));
 
 export const buildClusters = (people: Person[]): PairingCluster[] => {
   const available = [...people];

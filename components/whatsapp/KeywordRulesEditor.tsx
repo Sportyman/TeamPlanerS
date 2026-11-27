@@ -7,10 +7,11 @@ import { HelpCircle, Plus, RotateCcw, Trash2 } from 'lucide-react';
 
 interface KeywordRulesEditorProps {
   rules: KeywordRule[];
+  showSkipper?: boolean;
   onChange: (rules: KeywordRule[]) => void;
 }
 
-export const KeywordRulesEditor: React.FC<KeywordRulesEditorProps> = ({ rules, onChange }) => {
+export const KeywordRulesEditor: React.FC<KeywordRulesEditorProps> = ({ rules, showSkipper = true, onChange }) => {
   const [newKeyword, setNewKeyword] = useState('');
   const [newIntent, setNewIntent] = useState<'ATTENDING' | 'DECLINING' | 'MAYBE'>('ATTENDING');
   const [newRole, setNewRole] = useState('');
@@ -44,7 +45,7 @@ export const KeywordRulesEditor: React.FC<KeywordRulesEditorProps> = ({ rules, o
         <div>
           <h3 className="text-base font-bold text-slate-900">מילות מפתח לזיהוי תשובות, תפקידים ותגיות</h3>
           <p className="text-xs text-slate-500 mt-0.5">
-            זיהוי אוטומטי מאפשרויות הסקר (מתנדב, חבר, מדריך, מפקד סירה, אורח או תגיות פעילות).
+            זיהוי אוטומטי מאפשרויות הסקר (מתנדב, חבר, מדריך{showSkipper ? ', מפקד סירה' : ''}, אורח או תגיות פעילות).
           </p>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -104,15 +105,17 @@ export const KeywordRulesEditor: React.FC<KeywordRulesEditorProps> = ({ rules, o
               placeholder="תגיות (מופרד בפסיק)"
               className="sm:w-36 px-3 py-2 text-sm sm:text-xs bg-white border border-slate-200 rounded-xl min-h-[44px]"
             />
-            <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 px-2 min-h-[44px]">
-              <input
-                type="checkbox"
-                checked={newIsSkipper}
-                onChange={(e) => setNewIsSkipper(e.target.checked)}
-                className="rounded border-slate-300 w-4 h-4"
-              />
-              <span>מפקד סירה</span>
-            </label>
+            {showSkipper && (
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 px-2 min-h-[44px]">
+                <input
+                  type="checkbox"
+                  checked={newIsSkipper}
+                  onChange={(e) => setNewIsSkipper(e.target.checked)}
+                  className="rounded border-slate-300 w-4 h-4"
+                />
+                <span>מפקד סירה</span>
+              </label>
+            )}
           </>
         )}
         <button
@@ -140,7 +143,7 @@ export const KeywordRulesEditor: React.FC<KeywordRulesEditorProps> = ({ rules, o
                   <span className="text-brand-700 font-semibold">{r.role}</span>
                 </>
               )}
-              {r.isSkipper && (
+              {showSkipper && r.isSkipper && (
                 <>
                   <span aria-hidden="true">·</span>
                   <span className="text-blue-700 font-semibold">מפקד סירה</span>

@@ -16,13 +16,15 @@ import { PollManageModal } from './PollManageModal';
 import { RoleStreakSuggestionsBanner } from './RoleStreakSuggestionsBanner';
 import { Archive, ArrowRight, Calendar, Download, Link2, RefreshCw } from 'lucide-react';
 import { forceFullSync } from '../../services/syncService';
+import { getClubCapabilities } from '../../services/clubCapabilitiesService';
+import { getDefaultBoatDefs } from '../../services/clubEquipmentService';
 
 type TabId = 'SUMMARY' | 'MAPPING' | 'SETTINGS';
 
 export const WhatsAppDashboardView: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user, activeClub, clubs, sessions, toggleAttendance } = useAppStore();
+  const { user, activeClub, clubs, clubSettings, sessions, toggleAttendance } = useAppStore();
   const { isClubAdmin } = usePermissions();
   const [activeTab, setActiveTab] = useState<TabId>('SUMMARY');
   const [showManageModal, setShowManageModal] = useState(false);
@@ -44,6 +46,9 @@ export const WhatsAppDashboardView: React.FC = () => {
   const presentIds = activeClub ? sessions[activeClub]?.presentPersonIds || [] : [];
   const currentClubObj = clubs.find((c) => c.id === activeClub);
   const clubName = currentClubObj?.label || activeClub || 'החוג';
+  const storedDefs = activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined;
+  const boatDefs = storedDefs?.length ? storedDefs : activeClub ? getDefaultBoatDefs(activeClub, clubName) : [];
+  const { usesSkippers } = getClubCapabilities(currentClubObj || (activeClub ? { id: activeClub, label: '' } : null), boatDefs);
   const pollTargetDate = extractPollTargetDate(activePoll?.question, activePoll?.createdAtMs);
 
   const handleRefresh = () => { forceFullSync(user?.uid, activeClub); retry(); };
@@ -124,7 +129,7 @@ export const WhatsAppDashboardView: React.FC = () => {
                 <span>חברים: {summary.counts.members}</span>
                 <span aria-hidden="true">·</span>
                 <span>אורחים: {summary.counts.guests}</span>
-                {summary.counts.skippers > 0 && (<><span aria-hidden="true">·</span><span className="font-semibold text-blue-700">מפקדי סירה: {summary.counts.skippers}</span></>)}
+                {usesSkippers && summary.counts.skippers > 0 && (<><span aria-hidden="true">·</span><span className="font-semibold text-blue-700">מפקדי סירה: {summary.counts.skippers}</span></>)}
                 <span aria-hidden="true">·</span>
                 <span className="text-red-700">לא מגיעים: {summary.counts.declining}</span>
               </div>
@@ -148,7 +153,7 @@ export const WhatsAppDashboardView: React.FC = () => {
       ) : (
         <>
           {activeTab === 'SUMMARY' && summary && (
-            <PollSummaryTab summary={summary} people={clubPeople} voteAlerts={voteAlerts} onLinkVoter={linkVoterToPerson} onAddGuest={addGuestFromVoter} onUpdatePersonRole={updateMemberRole} />
+            <PollSummaryTab summary={summary} people={clubPeople} voteAlerts={voteAlerts} showSkipper={usesSkippers} onLinkVoter={linkVoterToPerson} onAddGuest={addGuestFromVoter} onUpdatePersonRole={updateMemberRole} />
           )}
           {activeTab === 'SUMMARY' && !summary && (
             <div className="space-y-3">
@@ -181,7 +186,7 @@ export const WhatsAppDashboardView: React.FC = () => {
               onUpdatePersonRole={updateMemberRole} onLinkGroup={linkClubGroup}
             />
           )}
-          {activeTab === 'SETTINGS' && <WhatsAppSettingsTab config={clubConfig} onSave={saveConfig} />}
+          {activeTab === 'SETTINGS' && <WhatsAppSettingsTab config={clubConfig} showSkipper={usesSkippers} onSave={saveConfig} />}
         </>
       )}
       {showManageModal && <PollManageModal manage={pollManageActions} onClose={() => setShowManageModal(false)} />}

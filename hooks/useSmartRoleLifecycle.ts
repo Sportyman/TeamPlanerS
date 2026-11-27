@@ -12,6 +12,7 @@ interface UseSmartRoleLifecycleParams {
   activeClub: ClubID | null;
   clubPeople: Person[];
   summary: ResolvedPollSummary | null;
+  usesSkippers?: boolean;
   onNotify: (msg: string, type?: 'INFO' | 'SUCCESS' | 'WARN', action?: NotificationAction, options?: AddNotificationOptions) => void;
 }
 
@@ -19,6 +20,7 @@ export const useSmartRoleLifecycle = ({
   activeClub,
   clubPeople,
   summary,
+  usesSkippers = true,
   onNotify,
 }: UseSmartRoleLifecycleParams) => {
   const attemptedFirstRoleRef = useRef<Set<string>>(new Set());
@@ -37,7 +39,7 @@ export const useSmartRoleLifecycle = ({
       if (attemptedFirstRoleRef.current.has(key)) return;
       attemptedFirstRoleRef.current.add(key);
 
-      updateClubPersonRole(activeClub, person, detectedRole, voter.detectedIsSkipper || person.isSkipper)
+      updateClubPersonRole(activeClub, person, detectedRole, usesSkippers ? (voter.detectedIsSkipper || person.isSkipper) : false)
         .then((updated) => {
           const current = useAppStore.getState().people;
           useAppStore.getState().setPeople(

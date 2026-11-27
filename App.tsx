@@ -1,4 +1,3 @@
-
 import React, { useEffect, useRef } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAppStore } from './store';
@@ -17,8 +16,11 @@ import { AuthGuard } from './components/auth/AuthGuard';
 import { DebugOverlay } from './components/debug/DebugOverlay';
 import { MainLayout } from './components/layout/MainLayout';
 import { LoadingScreen } from './components/layout/LoadingScreen';
+import { ConfirmDialog } from './components/common/ConfirmDialog';
+import { SeaSplitLockScreen } from './components/splash/SeaSplitLockScreen';
+import { useSeaSplitLock } from './hooks/useSeaSplitLock';
 import { AccessLevel } from './types';
-import { fetchGlobalConfig, addLog, subscribeToClubData } from './services/syncService';
+import { addLog, subscribeToClubData } from './services/syncService';
 import { clearProfileMemCache } from './services/membershipHydration';
 import { installGlobalErrorListeners } from './services/logging/systemLogger';
 import { APP_VERSION } from './config/version';
@@ -56,61 +58,61 @@ const AppContent: React.FC<{ children: React.ReactNode; skipClubLoading?: boolea
 const App: React.FC = () => {
   const { loadUserResources, setAuthInitialized, _hasHydrated, authInitialized } = useAppStore();
   const initializedRef = useRef(false);
+  const { showSplash, isSplitting, unlock, lockNow } = useSeaSplitLock();
 
   useEffect(() => {
     if (initializedRef.current) return;
     initializedRef.current = true;
 
     installGlobalErrorListeners();
-    fetchGlobalConfig();
     addLog(`System starting v${APP_VERSION} (Reactive)`, 'INFO', { route: window.location.hash || '#/' });
     const onHashChange = () => addLog(`Route -> ${window.location.hash || '#/'}`, 'NAV');
     window.addEventListener('hashchange', onHashChange);
 
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser) => {
-        if (firebaseUser) {
-            if (!firebaseUser.emailVerified || !firebaseUser.email) {
-              addLog('Unverified auth session rejected', 'WARN');
-              await signOut(auth).catch(() => {});
-              useAppStore.setState({
-                user: null,
-                userProfile: null,
-                memberships: [],
-                accessGrants: [],
-                people: [],
-                invites: [],
-                superAdmins: [],
-                protectedAdmins: [],
-                permissions: [],
-                snapshots: {},
-                authError: 'יש להתחבר באמצעות חשבון Google מאומת.',
-                isLoadingResources: false,
-              });
-              clearProfileMemCache();
-              setAuthInitialized(true);
-              return;
-            }
-            await fetchGlobalConfig(true);
-            const state = useAppStore.getState();
-            const email = firebaseUser.email.toLowerCase().trim();
-            const isOwner = email === 'shay4383@gmail.com' || state.protectedAdmins.some(a => a.toLowerCase() === email);
-            const isSuperAdmin = isOwner || state.superAdmins.some(a => a.toLowerCase() === email);
-            
-            useAppStore.setState({ 
-                user: { uid: firebaseUser.uid, email, isAdmin: isSuperAdmin, isOwner, photoURL: firebaseUser.photoURL || undefined },
-                isLoadingResources: true
-            });
-            addLog(`Auth signed in (${firebaseUser.email})`, 'INFO', { isSuperAdmin });
-            await loadUserResources(firebaseUser.uid);
-        } else {
-            addLog('Auth state signed out', 'INFO');
-            clearProfileMemCache();
-            useAppStore.setState({
-              user: null, userProfile: null, memberships: [], accessGrants: [], people: [], invites: [],
-              superAdmins: [], protectedAdmins: [], permissions: [], snapshots: {}, isLoadingResources: false,
-            });
+      if (firebaseUser) {
+        if (!firebaseUser.emailVerified || !firebaseUser.email) {
+          addLog('Unverified auth session rejected', 'WARN');
+          await signOut(auth).catch(() => {});
+          useAppStore.setState({
+            user: null,
+            userProfile: null,
+            memberships: [],
+            accessGrants: [],
+            people: [],
+            invites: [],
+            superAdmins: [],
+            protectedAdmins: [],
+            permissions: [],
+            snapshots: {},
+            activeClub: null,
+            authError: 'יש להתחבר באמצעות חשבון Google מאומת.',
+            isLoadingResources: false,
+          });
+          clearProfileMemCache();
+          setAuthInitialized(true);
+          return;
         }
-        setAuthInitialized(true);
+        const state = useAppStore.getState();
+        const email = firebaseUser.email.toLowerCase().trim();
+        const isOwner = email === 'shay4383@gmail.com' || state.protectedAdmins.some((a) => a.toLowerCase() === email);
+        const isSuperAdmin = isOwner || state.superAdmins.some((a) => a.toLowerCase() === email);
+
+        useAppStore.setState({
+          user: { uid: firebaseUser.uid, email, isAdmin: isSuperAdmin, isOwner, photoURL: firebaseUser.photoURL || undefined },
+          isLoadingResources: true,
+        });
+        addLog(`Auth signed in (${firebaseUser.email})`, 'INFO', { isSuperAdmin });
+        await loadUserResources(firebaseUser.uid);
+      } else {
+        addLog('Auth state signed out', 'INFO');
+        clearProfileMemCache();
+        useAppStore.setState({
+          user: null, userProfile: null, memberships: [], accessGrants: [], people: [], invites: [],
+          superAdmins: [], protectedAdmins: [], permissions: [], snapshots: {}, isLoadingResources: false,
+        });
+      }
+      setAuthInitialized(true);
     });
 
     return () => { unsubscribe(); window.removeEventListener('hashchange', onHashChange); };
@@ -123,7 +125,7 @@ const App: React.FC = () => {
   return (
     <Router>
       <Routes>
-        <Route path="/" element={<LandingPage />} />
+        <Route path="/" element={<LandingPage onLockSplash={lockNow} />} />
         <Route path="/login" element={<Login />} />
         <Route path="/join/:token" element={<InviteLanding />} />
         <Route path="/share/:shareId" element={<PublicPairingView />} />
@@ -137,7 +139,9 @@ const App: React.FC = () => {
         <Route path="/app/manage" element={<AuthGuard requiredLevel={AccessLevel.CLUB_ADMIN}><AppContent><Dashboard /></AppContent></AuthGuard>} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
-      <DebugOverlay />
+      {showSplash && <SeaSplitLockScreen isSplitting={isSplitting} onUnlock={unlock} />}
+      <ConfirmDialog />
+      {!showSplash && <DebugOverlay />}
     </Router>
   );
 };
