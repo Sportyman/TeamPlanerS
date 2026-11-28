@@ -8,6 +8,7 @@ import { fetchUserAccessGrants } from '../../services/auth/accessGrantService';
 import { clearProfileMemCache } from '../../services/membershipHydration';
 import { isGrantActive } from '../../services/auth/rbacService';
 import { canUserAccessClub } from '../../services/auth/clubVisibilityService';
+import { formatGoogleAuthError } from '../../services/auth/authErrorMessage';
 import { UserProfile, ClubMembership, UserPermission, ClubID, AccessLevel } from '../../types';
 import { AccessGrant, ManagementTier } from '../../types/rbac';
 
@@ -89,7 +90,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
       return true;
     } catch (error) {
       console.error('Login error:', error);
-      set({ authError: 'התחברות בוטלה או נכשלה.', isLoadingResources: false });
+      set({ authError: formatGoogleAuthError(error), isLoadingResources: false });
       return false;
     }
   },

@@ -34,9 +34,17 @@ export interface HourlyMarinePoint {
 
 export type SeaSafetyStatus = 'SAFE' | 'CAUTION' | 'EXCEEDED' | 'OUT_OF_RANGE' | 'UNAVAILABLE';
 
+export interface SeaTrendNotice {
+  metric: 'WAVE' | 'WIND';
+  direction: 'RISING' | 'FALLING';
+  impact: 'ENDANGERS' | 'ENABLES';
+  message: string;
+}
+
 export interface SeaAlertEvaluation {
   status: SeaSafetyStatus;
   reasons: string[];
+  trends?: SeaTrendNotice[];
   recommendationTitle: string;
   recommendationBody: string;
   actionType?: SeaAlertAction;

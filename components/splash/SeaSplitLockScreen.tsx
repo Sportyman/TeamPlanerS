@@ -1,105 +1,122 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useRef } from 'react';
 import { StitchSeaBackdrop } from './StitchSeaBackdrop';
-import { SeaThumbSlider } from './SeaThumbSlider';
+import { WakeFrameMetrics, WheelchairLaunchButton } from './WheelchairLaunchButton';
+import { buildWakeSplitClipPaths } from './wakeSplitClip';
 import { MarinaWeatherCard } from '../weather/MarinaWeatherCard';
 
 interface SeaSplitLockScreenProps {
-  isSplitting: boolean;
   onUnlock: () => void;
+  resetSignal?: number;
 }
 
-const SplashSeaBackdropAndContent: React.FC = () => (
-  <div className="relative w-full h-full bg-[#FAFCFF] flex flex-col justify-between overflow-hidden px-5 pt-10 pb-8 safe-area-top safe-area-bottom">
+const SplashContentPanel: React.FC<{ isPrimary?: boolean }> = ({ isPrimary = false }) => (
+  <div className="relative w-full h-full bg-[#FAFCFF] flex flex-col overflow-hidden safe-area-top safe-area-bottom">
     <StitchSeaBackdrop />
 
-    <div className="relative z-10 flex-1 flex flex-col items-center justify-center max-w-md w-full mx-auto gap-5 pb-24">
-      <div className="w-[210px] h-[210px] sm:w-[250px] sm:h-[250px] flex items-center justify-center animate-sail">
-        <img
-          src="/assets/etgarim-logo.png"
-          alt="עמותת אתגרים"
-          className="w-full h-full object-contain drop-shadow-[0_14px_24px_rgba(14,165,233,0.2)] select-none pointer-events-none"
-        />
-      </div>
+    <div className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto flex items-center justify-center px-5 pt-4 sm:pt-8 pb-2">
+      <div className="w-full max-w-md md:max-w-5xl mx-auto flex flex-col md:grid md:grid-cols-[auto_minmax(0,440px)] items-center justify-center gap-3.5 sm:gap-5 md:gap-10 lg:gap-14">
+        <div className="w-[clamp(108px,22dvh,220px)] h-[clamp(108px,22dvh,220px)] md:w-[clamp(140px,30dvh,260px)] md:h-[clamp(140px,30dvh,260px)] flex items-center justify-center animate-sail shrink-0">
+          <img
+            src="/assets/etgarim-logo.png"
+            alt="עמותת אתגרים"
+            className="w-full h-full object-contain drop-shadow-[0_14px_24px_rgba(14,165,233,0.2)] select-none pointer-events-none"
+          />
+        </div>
 
-      <MarinaWeatherCard variant="splash" />
+        <div data-splash-metrics={isPrimary ? 'true' : undefined} className="w-full min-w-0">
+          <MarinaWeatherCard variant="splash" />
+        </div>
+      </div>
     </div>
+
+    {/* Reserved vertical bottom space so WheelchairLaunchButton sits cleanly below content on desktop & zoom */}
+    <div aria-hidden="true" className="shrink-0 h-[calc(10vh+92px)] w-full pointer-events-none" />
   </div>
 );
 
-export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({ isSplitting, onUnlock }) => {
-  const [dragProgress, setDragProgress] = useState(0);
+export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({
+  onUnlock,
+  resetSignal = 0,
+}) => {
+  const fullPanelRef = useRef<HTMLDivElement | null>(null);
+  const rightWingRef = useRef<HTMLDivElement | null>(null);
 
-  useEffect(() => {
-    if (!isSplitting) setDragProgress(0);
-  }, [isSplitting]);
+  const handleWakeFrame = useCallback((metrics: WakeFrameMetrics) => {
+    const clip = buildWakeSplitClipPaths(
+      metrics.progress,
+      metrics.bowY,
+      metrics.chairHalfWidth,
+      metrics.expandProgress,
+      metrics.width,
+      metrics.height,
+      metrics.wakeTime
+    );
 
-  const previewSplitPx = Math.round(dragProgress * 20);
-  const leftTransform = isSplitting
-    ? 'translateX(-106%) rotate(-1.5deg)'
-    : `translateX(${-previewSplitPx}px)`;
-  const rightTransform = isSplitting
-    ? 'translateX(106%) rotate(1.5deg)'
-    : `translateX(${previewSplitPx}px)`;
+    const fadeOpacity =
+      metrics.progress > 0.85 ? Math.max(0, 1 - (metrics.progress - 0.85) / 0.13) : 1;
+
+    if (!clip.isSplit) {
+      if (fullPanelRef.current) {
+        fullPanelRef.current.style.clipPath = 'none';
+        fullPanelRef.current.style.opacity = '1';
+      }
+      if (rightWingRef.current) {
+        rightWingRef.current.style.display = 'none';
+        rightWingRef.current.style.clipPath = 'none';
+        rightWingRef.current.style.opacity = '1';
+      }
+      return;
+    }
+
+    if (!clip.isTopBreached) {
+      if (fullPanelRef.current) {
+        fullPanelRef.current.style.clipPath = clip.fullClipPath;
+        fullPanelRef.current.style.opacity = String(fadeOpacity);
+      }
+      if (rightWingRef.current) {
+        rightWingRef.current.style.display = 'none';
+      }
+      return;
+    }
+
+    if (fullPanelRef.current) {
+      fullPanelRef.current.style.clipPath = clip.leftClipPath;
+      fullPanelRef.current.style.opacity = String(fadeOpacity);
+    }
+    if (rightWingRef.current) {
+      rightWingRef.current.style.display = 'block';
+      rightWingRef.current.style.clipPath = clip.rightClipPath;
+      rightWingRef.current.style.opacity = String(fadeOpacity);
+    }
+  }, []);
 
   return (
     <div
-      className={`fixed inset-0 z-[90] overflow-hidden ${isSplitting ? 'pointer-events-none' : ''}`}
+      className="fixed inset-0 z-[90] overflow-hidden"
       role="region"
       aria-label="מסך פתיחה"
     >
-      {/* Left parting sea panel */}
       <div
-        className="absolute inset-0 will-change-transform"
-        style={{
-          clipPath: 'inset(0 50% 0 0)',
-          transform: leftTransform,
-          opacity: isSplitting ? 0.1 : 1,
-          transition: isSplitting
-            ? 'transform 660ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, opacity 620ms ease 80ms'
-            : 'transform 120ms ease-out',
-        }}
+        ref={fullPanelRef}
+        className="absolute inset-0 z-10 will-change-[clip-path,opacity]"
       >
-        <SplashSeaBackdropAndContent />
+        <SplashContentPanel isPrimary />
       </div>
 
-      {/* Right parting sea panel */}
       <div
-        className="absolute inset-0 will-change-transform"
-        style={{
-          clipPath: 'inset(0 0 0 50%)',
-          transform: rightTransform,
-          opacity: isSplitting ? 0.1 : 1,
-          transition: isSplitting
-            ? 'transform 660ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, opacity 620ms ease 80ms'
-            : 'transform 120ms ease-out',
-        }}
+        ref={rightWingRef}
+        aria-hidden="true"
+        style={{ display: 'none' }}
+        className="absolute inset-0 z-10 pointer-events-none will-change-[clip-path,opacity]"
       >
-        <SplashSeaBackdropAndContent />
+        <SplashContentPanel />
       </div>
 
-      {/* Center slicing sea-foam beam trailing the wheelchair */}
-      {(dragProgress > 0.05 || isSplitting) && (
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-16 flex justify-center"
-          style={{
-            opacity: isSplitting ? 0.95 : dragProgress * 0.65,
-            transition: 'opacity 280ms ease',
-          }}
-        >
-          <div className="w-2 h-full bg-gradient-to-t from-white via-sky-200/85 to-transparent blur-[1px]" />
-        </div>
-      )}
-
-      {/* Center-bottom top-down wheelchair slider */}
-      <div className="absolute inset-x-0 bottom-0 z-30 pb-6 safe-area-bottom flex justify-center pointer-events-auto">
-        <SeaThumbSlider
-          onUnlock={onUnlock}
-          onDragProgress={setDragProgress}
-          isDriving={isSplitting}
-          disabled={isSplitting}
-        />
-      </div>
+      <WheelchairLaunchButton
+        onLaunchComplete={onUnlock}
+        onWakeFrame={handleWakeFrame}
+        resetSignal={resetSignal}
+      />
     </div>
   );
 };

@@ -7,6 +7,7 @@ import { HomeLoginPanel } from './home/HomeLoginPanel';
 import { ScopedClubsSection } from './home/ScopedClubsSection';
 import { HomeMenuDrawer } from './home/HomeMenuDrawer';
 import { BrandHeaderLink } from './common/BrandHeaderLink';
+import { TempScreenshotButton } from './common/TempScreenshotButton';
 
 interface LandingPageProps {
   onLockSplash?: () => void;
@@ -42,6 +43,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
               </button>
             )}
             <BrandHeaderLink onBeforeNavigate={() => setMenuOpen(false)} />
+            <TempScreenshotButton />
           </div>
 
           <div className="flex items-center gap-2 shrink-0">

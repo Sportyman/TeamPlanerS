@@ -11,7 +11,7 @@ const isBypassHashRoute = (): boolean => {
 // Testing mode: do not persist or remember prior unlocks across opens/reloads
 export const useSeaSplitLock = () => {
   const [isUnlocked, setIsUnlocked] = useState<boolean>(() => isBypassHashRoute());
-  const [isSplitting, setIsSplitting] = useState(false);
+  const [resetSignal, setResetSignal] = useState(0);
 
   useEffect(() => {
     try {
@@ -26,13 +26,12 @@ export const useSeaSplitLock = () => {
     const onHash = () => {
       if (isBypassHashRoute()) {
         setIsUnlocked(true);
-        setIsSplitting(false);
       }
     };
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted && !isBypassHashRoute()) {
-        setIsSplitting(false);
         setIsUnlocked(false);
+        setResetSignal((prev) => prev + 1);
       }
     };
     window.addEventListener('hashchange', onHash);
@@ -44,23 +43,17 @@ export const useSeaSplitLock = () => {
   }, []);
 
   const unlock = useCallback(() => {
-    if (isUnlocked || isSplitting) return;
-    setIsSplitting(true);
-    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
-    window.setTimeout(() => {
-      setIsUnlocked(true);
-      setIsSplitting(false);
-    }, reduced ? 120 : 760);
-  }, [isUnlocked, isSplitting]);
+    setIsUnlocked(true);
+  }, []);
 
   const lockNow = useCallback(() => {
-    setIsSplitting(false);
     setIsUnlocked(false);
+    setResetSignal((prev) => prev + 1);
   }, []);
 
   return {
     showSplash: !isUnlocked,
-    isSplitting,
+    resetSignal,
     unlock,
     lockNow,
   };

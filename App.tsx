@@ -57,7 +57,8 @@ const AppContent: React.FC<{ children: React.ReactNode; skipClubLoading?: boolea
 const App: React.FC = () => {
   const { loadUserResources, setAuthInitialized } = useAppStore();
   const initializedRef = useRef(false);
-  const { showSplash, isSplitting, unlock, lockNow } = useSeaSplitLock();
+  const wasSignedInRef = useRef(false);
+  const { showSplash, resetSignal, unlock, lockNow } = useSeaSplitLock();
 
   useEffect(() => {
     if (initializedRef.current) return;
@@ -92,6 +93,7 @@ const App: React.FC = () => {
           setAuthInitialized(true);
           return;
         }
+        wasSignedInRef.current = true;
         const state = useAppStore.getState();
         const email = firebaseUser.email.toLowerCase().trim();
         const isOwner = email === 'shay4383@gmail.com' || state.protectedAdmins.some((a) => a.toLowerCase() === email);
@@ -103,6 +105,10 @@ const App: React.FC = () => {
         });
         await loadUserResources(firebaseUser.uid);
       } else {
+        if (wasSignedInRef.current) {
+          wasSignedInRef.current = false;
+          lockNow();
+        }
         clearProfileMemCache();
         useAppStore.setState({
           user: null, userProfile: null, memberships: [], accessGrants: [], people: [], invites: [],
@@ -132,7 +138,17 @@ const App: React.FC = () => {
         <Route path="/app/manage" element={<AuthGuard requiredLevel={AccessLevel.CLUB_ADMIN}><AppContent><Dashboard /></AppContent></AuthGuard>} />
         <Route path="*" element={<Navigate to="/" />} />
       </Routes>
-      {showSplash && <SeaSplitLockScreen isSplitting={isSplitting} onUnlock={unlock} />}
+      {showSplash && (
+        <SeaSplitLockScreen
+          resetSignal={resetSignal}
+          onUnlock={() => {
+            unlock();
+            if (!useAppStore.getState().user && window.location.hash !== '#/login') {
+              window.location.hash = '#/login';
+            }
+          }}
+        />
+      )}
       <ConfirmDialog />
     </Router>
   );

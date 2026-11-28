@@ -1,7 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle2, Compass, Info, MapPin, RefreshCw, Settings2, Thermometer, Waves, Wind,
+  AlertTriangle, CheckCircle2, Compass, Info, MapPin, RefreshCw, Settings2, Thermometer, TrendingDown, TrendingUp, Waves, Wind,
 } from 'lucide-react';
 import { Club } from '../../types';
 import { ClubWeatherConfig } from '../../types/weather';
@@ -79,6 +79,9 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
   const unitLabel = formatWindUnitLabel(effectiveConfig.windUnit);
   const windVal = toWindUnitValue(summary.peakWindKmh, effectiveConfig.windUnit);
   const gustVal = toWindUnitValue(summary.peakGustsKmh, effectiveConfig.windUnit);
+  const trends = summary.evaluation.trends || [];
+  const waveTrend = trends.find((t) => t.metric === 'WAVE');
+  const windTrend = trends.find((t) => t.metric === 'WIND');
 
   return (
     <section aria-label="תחזית ים, רוח וגלים" className={`rounded-3xl border p-4 space-y-3.5 shadow-[0_12px_28px_-14px_rgba(12,74,110,0.18)] print:hidden ${st.wrap}`}>
@@ -95,6 +98,20 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
               )}
             </div>
             <p className={`text-xs leading-relaxed font-medium ${st.body}`}>{summary.evaluation.recommendationBody}</p>
+            {trends.length > 0 && (
+              <div className="space-y-1 pt-1">
+                {trends.map((t) => {
+                  const Icon = t.direction === 'RISING' ? TrendingUp : TrendingDown;
+                  const tone = t.impact === 'ENDANGERS' ? 'text-red-800 font-bold' : 'text-emerald-800 font-bold';
+                  return (
+                    <div key={`${t.metric}-${t.direction}`} className={`flex items-start gap-1.5 text-xs ${tone}`}>
+                      <Icon size={14} className="shrink-0 mt-0.5" />
+                      <span>{t.message}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 font-semibold pt-0.5 tabular-nums">
               <span>{summary.displayDate} · {summary.endTime ? `${summary.startTime}–${summary.endTime}` : summary.startTime}</span>
               <span>· {summary.locationName}</span>
@@ -125,18 +142,26 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
         <>
           <div className={`grid gap-2.5 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 md:grid-cols-4'}`}>
             <div className="rounded-2xl px-3 py-2.5 bg-gradient-to-b from-white via-[#F1FBFF] to-[#DFF3FA] border border-cyan-200/90 border-b-[4px] border-b-[#7CC5DF] shadow-[0_8px_16px_-10px_rgba(14,165,233,0.28)]">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500"><Waves size={14} className="text-sky-600" /> גובה גלים</div>
+              <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500">
+                <span className="flex items-center gap-1.5"><Waves size={14} className="text-sky-600" /> גובה גלים</span>
+                {waveTrend && (waveTrend.direction === 'RISING' ? <TrendingUp size={13} className="text-red-600" /> : <TrendingDown size={13} className="text-emerald-600" />)}
+              </div>
               <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
                 {summary.peakWaveCm !== null ? `${summary.peakWaveCm} ס״מ` : 'ים שקט'}
               </div>
-              <div className="text-[11px] font-semibold text-slate-500 tabular-nums">סף: {effectiveConfig.maxWaveCm} ס״מ</div>
+              <div className="text-[11px] font-semibold text-slate-500 tabular-nums">
+                {waveTrend ? (waveTrend.impact === 'ENDANGERS' ? 'מגמת עלייה מסכנת' : 'מגמת ירידה מאפשרת') : `סף: ${effectiveConfig.maxWaveCm} ס״מ`}
+              </div>
             </div>
 
             <div className="rounded-2xl px-3 py-2.5 bg-gradient-to-b from-white via-[#F4F9FF] to-[#E3F0FC] border border-sky-200/90 border-b-[4px] border-b-[#94BEE5] shadow-[0_8px_16px_-10px_rgba(2,132,199,0.26)]">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500"><Wind size={14} className="text-brand-600" /> רוח צפויה</div>
+              <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500">
+                <span className="flex items-center gap-1.5"><Wind size={14} className="text-brand-600" /> רוח צפויה</span>
+                {windTrend && (windTrend.direction === 'RISING' ? <TrendingUp size={13} className="text-red-600" /> : <TrendingDown size={13} className="text-emerald-600" />)}
+              </div>
               <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">{windVal !== null ? `${windVal} ${unitLabel}` : '—'}</div>
               <div className="text-[11px] font-semibold text-slate-500 tabular-nums truncate">
-                {gustVal !== null ? `משבים ${gustVal} · סף ${effectiveConfig.maxWindSpeed}` : `סף: ${effectiveConfig.maxWindSpeed} ${unitLabel}`}
+                {windTrend ? (windTrend.impact === 'ENDANGERS' ? 'מתחזקת לסף מסכן' : 'נחלשת לרמה מאפשרת') : gustVal !== null ? `משבים ${gustVal} · סף ${effectiveConfig.maxWindSpeed}` : `סף: ${effectiveConfig.maxWindSpeed} ${unitLabel}`}
               </div>
             </div>
 

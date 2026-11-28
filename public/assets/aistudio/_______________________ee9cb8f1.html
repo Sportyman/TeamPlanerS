@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Wheelchair Ocean Wake Splash Screen</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: transparent;
+    }
+
+    /* שכבת הקנבס של המים ושובל הגלים */
+    #wakeCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 20;
+      pointer-events: none;
+    }
+
+    /* מעטפת הכפתור התלת-שכבתי */
+    .button-wrapper {
+      position: fixed;
+      bottom: 8vh;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 115px;
+      height: 115px;
+      z-index: 30;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .button-wrapper:active {
+      cursor: grabbing;
+    }
+
+    .layer {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      will-change: transform, opacity;
+    }
+
+    .smooth {
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+    }
+
+    .is-hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- שכבת סימולציית המים ושובל הגלים -->
+  <canvas id="wakeCanvas"></canvas>
+
+  <!-- הכפתור המופרד ל-3 שכבות SVG עצמאיות -->
+  <div class="button-wrapper" id="launchBtn">
+    <!-- שכבה 1: רקע הכפתור והברקת הזכוכית -->
+    <svg class="layer smooth" id="btn-bg" viewBox="0 0 400 400">
+      <defs>
+        <radialGradient id="glassBg" cx="50%" cy="40%" r="55%">
+          <stop offset="0%" stop-color="#ffffff"/>
+          <stop offset="68%" stop-color="#eaf4ff"/>
+          <stop offset="90%" stop-color="#b9dcff"/>
+          <stop offset="100%" stop-color="#7ebeff"/>
+        </radialGradient>
+        <linearGradient id="gloss" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#ffffff" stop-opacity="0.9"/>
+          <stop offset="100%" stop-color="#ffffff" stop-opacity="0.0"/>
+        </linearGradient>
+      </defs>
+      <circle cx="200" cy="200" r="168" fill="url(#glassBg)"/>
+      <path d="M 60 190 A 145 145 0 0 1 340 190 C 280 225, 120 225, 60 190 Z" fill="url(#gloss)"/>
+      <path d="M 88 128 A 132 132 0 0 1 168 78" fill="none" stroke="#ffffff" stroke-width="8" stroke-linecap="round" opacity="0.85"/>
+    </svg>
+
+    <!-- שכבה 2: מסגרת העיגול התלת-ממדית -->
+    <svg class="layer smooth" id="btn-ring" viewBox="0 0 400 400">
+      <defs>
+        <linearGradient id="ringOuter" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#53b3ff"/>
+          <stop offset="50%" stop-color="#0066cc"/>
+          <stop offset="100%" stop-color="#003d82"/>
+        </linearGradient>
+        <linearGradient id="ringInner" x1="0%" y1="100%" x2="0%" y2="0%">
+          <stop offset="0%" stop-color="#66bdff"/>
+          <stop offset="100%" stop-color="#004c99"/>
+        </linearGradient>
+      </defs>
+      <circle cx="200" cy="200" r="182" fill="none" stroke="url(#ringOuter)" stroke-width="18"/>
+      <circle cx="200" cy="200" r="171" fill="none" stroke="url(#ringInner)" stroke-width="6"/>
+      <circle cx="200" cy="200" r="191" fill="none" stroke="#85c8ff" stroke-width="2" opacity="0.6"/>
+    </svg>
+
+    <!-- שכבה 3: הדמות וכיסא הגלגלים במבט על -->
+    <svg class="layer smooth" id="wheelchair-character" viewBox="0 0 400 400">
+      <defs>
+        <linearGradient id="charBlue" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#1479e6"/>
+          <stop offset="55%" stop-color="#0455b5"/>
+          <stop offset="100%" stop-color="#02367a"/>
+        </linearGradient>
+        <filter id="dropShadow" x="-15%" y="-15%" width="130%" height="135%">
+          <feDropShadow dx="0" dy="5" stdDeviation="4" flood-color="#002255" flood-opacity="0.35"/>
+        </filter>
+      </defs>
+
+      <g fill="url(#charBlue)" filter="url(#dropShadow)">
+        <!-- ידיות דחיפה אחוריות -->
+        <rect x="128" y="106" width="12" height="36" rx="6"/>
+        <rect x="136" y="114" width="12" height="10" rx="4"/>
+        <rect x="260" y="106" width="12" height="36" rx="6"/>
+        <rect x="252" y="114" width="12" height="10" rx="4"/>
+
+        <!-- רגליים -->
+        <path d="M 150 116 L 150 100 A 15 15 0 0 1 180 100 L 180 116 A 26 26 0 0 0 150 116 Z"/>
+        <path d="M 220 116 L 220 100 A 15 15 0 0 1 250 100 L 250 116 A 26 26 0 0 0 220 116 Z"/>
+
+        <!-- ירכיים וברכיים -->
+        <path d="M 146 154 L 146 140 A 21 21 0 0 1 188 140 L 188 158 A 35 35 0 0 0 165 182 L 154 182 Z"/>
+        <path d="M 212 158 L 212 140 A 21 21 0 0 1 254 140 L 254 154 L 246 182 L 235 182 A 35 35 0 0 0 212 158 Z"/>
+
+        <!-- ראש -->
+        <circle cx="200" cy="186" r="26"/>
+
+        <!-- פלג גוף עליון וזרועות -->
+        <path d="M 118 164 C 118 152, 134 152, 136 164 L 140 189 L 165 189 A 34 34 0 0 0 235 189 L 260 189 L 264 164 C 266 152, 282 152, 282 164 L 280 198 C 278 222, 250 232, 200 232 C 150 232, 122 222, 120 198 Z"/>
+
+        <!-- משענת גב וצירי גלגלים -->
+        <rect x="136" y="240" width="128" height="36" rx="12"/>
+        <rect x="116" y="252" width="24" height="12"/>
+        <rect x="260" y="252" width="24" height="12"/>
+
+        <!-- גלגלים ראשיים -->
+        <path fill-rule="evenodd" d="M 106 184 C 122 184, 130 216, 126 258 C 122 296, 110 318, 98 318 C 84 318, 76 294, 80 254 C 84 212, 94 184, 106 184 Z M 105 198 C 98 198, 92 220, 89 254 C 86 286, 91 304, 98 304 C 105 304, 112 286, 115 256 C 118 222, 113 198, 105 198 Z"/>
+        <path fill-rule="evenodd" d="M 294 184 C 306 184, 316 212, 320 254 C 324 294, 316 318, 302 318 C 290 318, 278 296, 274 258 C 270 216, 278 184, 294 184 Z M 295 198 C 287 198, 282 222, 285 256 C 288 286, 295 304, 302 304 C 309 304, 314 286, 311 254 C 308 220, 302 198, 295 198 Z"/>
+      </g>
+    </svg>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('wakeCanvas');
+    const ctx = canvas.getContext('2d');
+    const btn = document.getElementById('launchBtn');
+    const bg = document.getElementById('btn-bg');
+    const ring = document.getElementById('btn-ring');
+    const character = document.getElementById('wheelchair-character');
+    const layers = [bg, ring, character];
+
+    let width = 0;
+    let height = 0;
+    let dpr = 1;
+
+    let startY = 0;
+    let isDragging = false;
+    let isLaunched = false;
+    let isCompleted = false;
+
+    let currentTranslateY = 0;
+    let velocityY = 0;
+    let targetProgress = 0;
+    let currentProgress = 0;
+    let time = 0;
+
+    let initialBtnCenterY = 0;
+
+    function resize() {
+      dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = window.innerWidth;
+      height = window.innerHeight;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const rect = btn.getBoundingClientRect();
+      initialBtnCenterY = rect.top + rect.height / 2;
+    }
+
+    window.addEventListener('resize', resize);
+    resize();
+
+    function getOceanGradient() {
+      const grad = ctx.createLinearGradient(0, 0, 0, height);
+      grad.addColorStop(0, '#02172b');
+      grad.addColorStop(0.5, '#052947');
+      grad.addColorStop(1, '#083c63');
+      return grad;
+    }
+
+    function drawSeamlessOcean() {
+      ctx.fillStyle = getOceanGradient();
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(72, 185, 232, 0.055)';
+      ctx.lineWidth = 1.6;
+      for (let i = 1; i <= 7; i++) {
+        const baseY = (height / 8) * i;
+        ctx.beginPath();
+        for (let x = 0; x <= width; x += 28) {
+          const y = baseY + Math.sin(x * 0.011 + time * 1.1 + i * 1.4) * 5;
+          if (x === 0) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function getLocalizedWakeX(y, side, bowY, wakeSpread) {
+      const centerX = width / 2;
+      if (y <= bowY) return centerX;
+
+      const distBehind = y - bowY;
+      const spreadFactor = Math.pow(distBehind / (height * 0.65), 1.38);
+      const vHalfWidth = Math.min(width * 0.68, spreadFactor * width * 0.23) + wakeSpread;
+
+      const primarySwell = Math.sin(y * 0.016 - time * 5.2 + side) * 9;
+      const secondaryCurl = Math.cos(y * 0.036 - time * 7.8) * 4.5;
+      const waveOffset = (primarySwell + secondaryCurl) * Math.min(1, distBehind / 55);
+
+      return centerX + side * (vHalfWidth + waveOffset);
+    }
+
+    function traceVolumetricFoamEdge(side, bowY, wakeSpread, offset) {
+      const steps = 68;
+      const startYPoint = Math.max(0, bowY);
+      const span = height - startYPoint;
+
+      for (let i = 0; i <= steps; i++) {
+        const ratio = i / steps;
+        const y = startYPoint + span * ratio;
+        const baseX = getLocalizedWakeX(y, side, bowY, wakeSpread);
+
+        const taper = Math.min(1, (y - bowY) / 38);
+        const lobe = Math.sin(y * 0.052 - time * 7.5 + side * 2) * 5.5
+                   + Math.cos(y * 0.11 - time * 10.5) * 2.5;
+
+        const x = baseX + side * (offset + lobe) * taper;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+    }
+
+    function drawVolumetricWakeSide(side, bowY, wakeSpread) {
+      const edgeX = side === -1 ? 0 : width;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.moveTo(edgeX, 0);
+      ctx.lineTo(width / 2, 0);
+
+      if (bowY > 0) {
+        ctx.lineTo(width / 2, bowY);
+      }
+
+      const startYPoint = Math.max(0, bowY);
+      const steps = 68;
+      for (let i = 0; i <= steps; i++) {
+        const y = startYPoint + (height - startYPoint) * (i / steps);
+        ctx.lineTo(getLocalizedWakeX(y, side, bowY, wakeSpread), y);
+      }
+
+      ctx.lineTo(edgeX, height);
+      ctx.closePath();
+
+      ctx.fillStyle = getOceanGradient();
+      ctx.fill();
+
+      ctx.clip();
+
+      // 1. צל תחתון עמוק מתחת לבטן הגל הנשבר
+      ctx.beginPath();
+      traceVolumetricFoamEdge(side, bowY, wakeSpread, 14);
+      ctx.strokeStyle = 'rgba(1, 14, 28, 0.65)';
+      ctx.lineWidth = 24;
+      ctx.lineCap = 'round';
+      ctx.stroke();
+
+      // 2. שכבת מים טורקיז חופית שקופה
+      ctx.beginPath();
+      traceVolumetricFoamEdge(side, bowY, wakeSpread, 18);
+      ctx.strokeStyle = 'rgba(16, 138, 178, 0.42)';
+      ctx.lineWidth = 34;
+      ctx.stroke();
+
+      // 3. בסיס קצף תכול אוורירי
+      ctx.beginPath();
+      traceVolumetricFoamEdge(side, bowY, wakeSpread, 9);
+      ctx.strokeStyle = 'rgba(155, 228, 250, 0.55)';
+      ctx.lineWidth = 18;
+      ctx.stroke();
+
+      // 4. אונות קצף ים עגולות וסמיכות
+      ctx.beginPath();
+      traceVolumetricFoamEdge(side, bowY, wakeSpread, 4);
+      ctx.strokeStyle = 'rgba(242, 251, 255, 0.92)';
+      ctx.lineWidth = 10;
+      ctx.stroke();
+
+      // 5. שיא קצף לבן בוהק עם הצללה תלת-ממדית
+      ctx.save();
+      ctx.shadowColor = 'rgba(4, 34, 62, 0.48)';
+      ctx.shadowBlur = 7;
+      ctx.shadowOffsetX = side * 4;
+      ctx.shadowOffsetY = 3;
+      ctx.beginPath();
+      traceVolumetricFoamEdge(side, bowY, wakeSpread, 1.5);
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 4.5;
+      ctx.stroke();
+      ctx.restore();
+
+      // 6. גלי משנה עגולים בתוך גוף המים
+      for (let g = 1; g <= 3; g++) {
+        ctx.beginPath();
+        traceVolumetricFoamEdge(side, bowY, wakeSpread, 28 + g * 24);
+        ctx.strokeStyle = `rgba(185, 238, 255, ${0.22 - g * 0.05})`;
+        ctx.lineWidth = 3.5 - g * 0.6;
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    function renderFrame() {
+      if (isCompleted) return;
+      time += 0.025;
+
+      if (isLaunched) {
+        velocityY -= 2.3;
+        currentTranslateY += velocityY;
+        character.style.transform = `translateY(${currentTranslateY}px) scale(0.95)`;
+
+        const totalDistance = initialBtnCenterY + 140;
+        targetProgress = Math.min(1.5, Math.abs(currentTranslateY) / totalDistance);
+      } else if (!isDragging) {
+        currentTranslateY += (0 - currentTranslateY) * 0.16;
+        targetProgress = Math.max(0, Math.abs(currentTranslateY) / (height * 0.72));
+        if (Math.abs(currentTranslateY) > 0.2) {
+          character.style.transform = `translateY(${currentTranslateY}px)`;
+        }
+      }
+
+      currentProgress += (targetProgress - currentProgress) * 0.16;
+      ctx.clearRect(0, 0, width, height);
+
+      if (currentProgress < 0.004 && !isLaunched) {
+        drawSeamlessOcean();
+      } else {
+        const bowY = (initialBtnCenterY + currentTranslateY) - 24;
+        const extraSpread = bowY < 0 ? Math.pow(Math.abs(bowY) / (height * 0.45), 1.45) * width * 0.65 : 0;
+
+        drawVolumetricWakeSide(-1, bowY, extraSpread);
+        drawVolumetricWakeSide(1, bowY, extraSpread);
+
+        if (isLaunched && extraSpread > width * 0.62) {
+          isCompleted = true;
+          canvas.classList.add('is-hidden');
+          btn.classList.add('is-hidden');
+          // כאן ניתן להפעיל אירוע מותאם לסיום האנימציה באפליקציה שלך:
+          window.dispatchEvent(new CustomEvent('wheelchairSplashComplete'));
+          return;
+        }
+      }
+
+      requestAnimationFrame(renderFrame);
+    }
+
+    function launch() {
+      if (isLaunched) return;
+      isLaunched = true;
+      velocityY = -11;
+
+      [bg, ring].forEach(el => {
+        el.classList.add('smooth');
+        el.style.transform = 'scale(1.38)';
+        el.style.opacity = '0';
+      });
+      character.classList.remove('smooth');
+    }
+
+    function snapBack() {
+      isDragging = false;
+      targetProgress = 0;
+      layers.forEach(el => {
+        el.classList.add('smooth');
+        el.style.transform = '';
+        el.style.opacity = '';
+      });
+    }
+
+    btn.addEventListener('pointerdown', (e) => {
+      if (isLaunched) return;
+      isDragging = true;
+      startY = e.clientY;
+      layers.forEach(el => el.classList.remove('smooth'));
+      btn.setPointerCapture(e.pointerId);
+    });
+
+    btn.addEventListener('pointermove', (e) => {
+      if (!isDragging || isLaunched) return;
+      const deltaY = startY - e.clientY;
+      if (deltaY > 0) {
+        currentTranslateY = -deltaY * 1.25;
+        const dragRatio = Math.min(deltaY / 120, 1);
+
+        character.style.transform = `translateY(${currentTranslateY}px)`;
+        bg.style.transform = `scale(${1 + dragRatio * 0.2})`;
+        bg.style.opacity = 1 - dragRatio * 0.85;
+        ring.style.transform = `scale(${1 + dragRatio * 0.3})`;
+        ring.style.opacity = 1 - dragRatio * 0.9;
+
+        targetProgress = Math.min(0.85, Math.abs(currentTranslateY) / (height * 0.72));
+      }
+    });
+
+    btn.addEventListener('pointerup', (e) => {
+      if (!isDragging) return;
+      isDragging = false;
+      const deltaY = startY - e.clientY;
+      if (deltaY > 45 || Math.abs(deltaY) < 6) {
+        launch();
+      } else {
+        snapBack();
+      }
+    });
+
+    requestAnimationFrame(renderFrame);
+  </script>
+</body>
+</html>

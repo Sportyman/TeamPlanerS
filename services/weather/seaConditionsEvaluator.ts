@@ -2,6 +2,7 @@ import { Club, ClubLocation } from '../../types';
 import { ClubWeatherConfig, HourlyMarinePoint, SeaAlertEvaluation, SessionWeatherSummary } from '../../types/weather';
 import { COASTAL_PRESET_COORDS, formatWindUnitLabel, getWmoWeatherLabelHe, toWindUnitValue } from './weatherDefaults';
 import { computeNextClubSession, formatDisplayDateHe } from '../scheduleService';
+import { analyzeSeaConditionsTrends } from './seaTrendAnalyzer';
 
 export interface ResolvedForecastTarget {
   targetDate: string;
@@ -145,28 +146,29 @@ export const evaluateSessionWeather = (params: {
     }
   }
 
+  const trends = analyzeSeaConditionsTrends({ dayPoints, startH, endH, config });
   const customSuffix = config.customWarningNote?.trim() ? ` · הערת מדריך: ${config.customWarningNote.trim()}` : '';
   const evaluation: SeaAlertEvaluation = exceeded
     ? config.actionOnExceed === 'RECOMMEND_RELOCATE'
       ? {
-          status: 'EXCEEDED', reasons, actionType: 'RECOMMEND_RELOCATE',
+          status: 'EXCEEDED', reasons, trends, actionType: 'RECOMMEND_RELOCATE',
           fallbackLocationName: config.fallbackLocationName || 'מיקום מוגן חלופי',
           recommendationTitle: `מומלץ להעביר את הפעילות אל ${config.fallbackLocationName || 'מיקום מוגן חלופי'}`,
           recommendationBody: `${reasons.join(' · ')}. זוהי המלצה בלבד — ניתן לבחור שינוי מיקום זמני לפי שיקול דעת המדריך.${customSuffix}`,
         }
       : {
-          status: 'EXCEEDED', reasons, actionType: 'RECOMMEND_CANCEL',
+          status: 'EXCEEDED', reasons, trends, actionType: 'RECOMMEND_CANCEL',
           recommendationTitle: 'מומלץ לשקול ביטול או דחייה של הפעילות',
           recommendationBody: `${reasons.join(' · ')}. זוהי המלצה בלבד — לא בוצע ביטול אוטומטי.${customSuffix}`,
         }
     : caution
     ? {
-        status: 'CAUTION', reasons,
+        status: 'CAUTION', reasons, trends,
         recommendationTitle: 'תנאים גבוליים — מומלץ לעקוב לפני היציאה לים',
         recommendationBody: `${reasons.join(' · ')}${customSuffix}`,
       }
     : {
-        status: 'SAFE', reasons: [],
+        status: 'SAFE', reasons: [], trends,
         recommendationTitle: 'תנאי הים בטווח הבטוח שהוגדר לחוג',
         recommendationBody: 'ניתן לקיים את הפעילות כמתוכנן בכפוף לבדיקת בטיחות בשטח.',
       };

@@ -8,6 +8,7 @@ import { LogOut, Menu, X, LayoutGrid, Calendar, Shield, Sparkles, Home, ChevronL
 import { ensureAdminMembership, forceFullSync } from '../../services/syncService';
 import { subscribeToClubNotifications } from '../../services/notificationService';
 import { BrandHeaderLink } from '../common/BrandHeaderLink';
+import { TempScreenshotButton } from '../common/TempScreenshotButton';
 
 const resolveNotificationTarget = (n: Notification): NotificationAction | null => {
   if (n.action?.to) return n.action;
@@ -110,6 +111,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
             <div className="flex items-center gap-1 min-w-0">
               <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-700 hover:bg-sky-50 transition-colors shrink-0" aria-label="תפריט"><Menu size={23} /></button>
               <BrandHeaderLink subtitle={currentClub?.label} />
+              <TempScreenshotButton />
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
