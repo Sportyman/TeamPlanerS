@@ -4,6 +4,7 @@ import {
 } from 'firebase/firestore';
 import { Club } from '../../types';
 import { addLog } from '../syncService';
+import { withTimeout } from '../firestoreTimeout';
 
 export const LEGACY_MOCK_UIDS = new Set([
   'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10',
@@ -74,7 +75,11 @@ export const markClubDeletedInCloud = async (clubId: string): Promise<void> => {
 
 export const fetchCloudClubsCatalog = async (): Promise<{ clubs: Club[]; deletedIds: string[] }> => {
   const colRef = collection(db, 'clubs');
-  const snap = await getDocsFromServer(colRef).catch(() => getDocs(colRef));
+  const snap = await withTimeout(getDocsFromServer(colRef), 5500, 'fetchCloudClubsCatalog')
+    .catch((err) => {
+      addLog(`fetchCloudClubsCatalog server fallback to cache: ${err?.code || err?.message || err}`, 'WARN');
+      return withTimeout(getDocs(colRef), 3000, 'fetchCloudClubsCatalog cache');
+    });
   const clubs: Club[] = [];
   const deletedIds: string[] = [];
   snap.docs.forEach((d) => {

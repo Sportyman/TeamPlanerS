@@ -1,7 +1,8 @@
-import { collection, doc, getDocs, query, setDoc, updateDoc, where } from 'firebase/firestore';
+import { collection, doc, getDocs, getDocsFromServer, query, setDoc, updateDoc, where } from 'firebase/firestore';
 import { db } from '../../firebase';
 import { AccessGrant, ManagementTier } from '../../types/rbac';
 import { addLog } from '../syncService';
+import { withTimeout } from '../firestoreTimeout';
 
 export const syncStaffIndexForUser = async (uid: string, clubId: string, active: boolean): Promise<void> => {
   if (!uid || uid.includes('@')) return;
@@ -40,19 +41,36 @@ const sanitizeGrantPayload = (grant: AccessGrant): Record<string, unknown> => {
   return payload;
 };
 
-export const fetchUserAccessGrants = async (uid: string, email?: string): Promise<AccessGrant[]> => {
+export const fetchUserAccessGrants = async (
+  uid: string,
+  email?: string,
+  meta?: { ok: boolean }
+): Promise<AccessGrant[]> => {
   const results = new Map<string, AccessGrant>();
   try {
-    const byUidSnap = await getDocs(query(collection(db, 'access_grants'), where('uid', '==', uid), where('isActive', '==', true)));
+    const uidQuery = query(collection(db, 'access_grants'), where('uid', '==', uid), where('isActive', '==', true));
+    const byUidSnap = await withTimeout(getDocsFromServer(uidQuery), 5500, 'access_grants uid')
+      .catch((err) => {
+        addLog(`access_grants uid fallback to cache: ${err?.code || err?.message || err}`, 'WARN');
+        return withTimeout(getDocs(uidQuery), 3000, 'access_grants uid cache');
+      });
     byUidSnap.docs.forEach((d) => results.set(d.id, d.data() as AccessGrant));
+
+    let emailOk = true;
     const normalizedEmail = email?.toLowerCase().trim();
     if (normalizedEmail) {
-      const byEmailSnap = await getDocs(
-        query(collection(db, 'access_grants'), where('email', '==', normalizedEmail), where('isActive', '==', true))
-      );
+      const emailQuery = query(collection(db, 'access_grants'), where('email', '==', normalizedEmail), where('isActive', '==', true));
+      const byEmailSnap = await withTimeout(getDocsFromServer(emailQuery), 5500, 'access_grants email')
+        .catch((err) => {
+          addLog(`access_grants email fallback to cache: ${err?.code || err?.message || err}`, 'WARN');
+          return withTimeout(getDocs(emailQuery), 3000, 'access_grants email cache');
+        });
       byEmailSnap.docs.forEach((d) => results.set(d.id, d.data() as AccessGrant));
+      emailOk = !byEmailSnap.metadata.fromCache;
     }
+    if (meta) meta.ok = !byUidSnap.metadata.fromCache && emailOk;
   } catch (err) {
+    if (meta) meta.ok = false;
     addLog(`AccessGrants fetch skipped/restricted: ${err}`, 'WARN');
   }
   return Array.from(results.values());

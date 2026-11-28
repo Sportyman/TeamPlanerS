@@ -33,6 +33,10 @@ export const InviteLanding: React.FC = () => {
           setPendingInvite(validInvite);
         } else {
           setError('הלינק אינו תקין, פג תוקף או שבוטל על ידי מנהל.');
+          const state = useAppStore.getState();
+          if (!state.user?.isAdmin && state.memberships.length === 0 && state.accessGrants.length === 0) {
+            await logout();
+          }
         }
       } catch {
         setError('חלה שגיאה בבדיקת הקישור.');
@@ -41,7 +45,7 @@ export const InviteLanding: React.FC = () => {
       }
     };
     if (authInitialized) checkToken();
-  }, [token, authInitialized, user?.uid]);
+  }, [token, authInitialized, user?.uid, logout]);
 
   const handleLogout = async () => {
     const ok = await confirmAction({

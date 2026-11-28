@@ -4,6 +4,7 @@ import { ClubLocation } from '../types';
 import { useAppStore } from '../store';
 import { addLog } from './syncService';
 import { saveClubLabelToCloud } from './auth/superAdminService';
+import { withTimeout } from './firestoreTimeout';
 
 export const normalizeLocationName = (name: string): string => name.trim().replace(/\s+/g, ' ');
 
@@ -36,7 +37,8 @@ const sanitizeLocationItem = (loc: ClubLocation): ClubLocation => {
 };
 
 const readCatalogDoc = async (): Promise<{ items: ClubLocation[]; deletedNames: Set<string> }> => {
-  const snap = await getDocFromServer(SHARED_LOCATIONS_DOC).catch(() => getDoc(SHARED_LOCATIONS_DOC));
+  const snap = await withTimeout(getDocFromServer(SHARED_LOCATIONS_DOC), 5500, 'readCatalogDoc')
+    .catch(() => withTimeout(getDoc(SHARED_LOCATIONS_DOC), 3000, 'readCatalogDoc cache'));
   const items: ClubLocation[] = [];
   const deletedNames = new Set<string>();
   if (snap.exists()) {

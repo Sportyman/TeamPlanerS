@@ -5,17 +5,22 @@ import {
 } from 'firebase/firestore';
 import { UserProfile, ClubMembership, MembershipStatus, AccessLevel } from '../types';
 import { syncStaffIndexForUser } from './auth/accessGrantService';
-import { sendNotificationToClub } from './syncService';
+import { addLog, sendNotificationToClub } from './syncService';
+import { withTimeout } from './firestoreTimeout';
 
 export const getMembershipId = (clubId: string, uid: string) => `${clubId}_${uid}`;
 
 export const getUserProfile = async (uid: string): Promise<UserProfile | null> => {
   try {
     const docRef = doc(db, 'profiles', uid);
-    const docSnap = await getDocFromServer(docRef).catch(() => getDoc(docRef));
+    const docSnap = await withTimeout(getDocFromServer(docRef), 5500, 'getUserProfile')
+      .catch((err) => {
+        addLog(`getUserProfile server fallback to cache: ${err?.code || err?.message || err}`, 'WARN');
+        return withTimeout(getDoc(docRef), 3000, 'getUserProfile cache');
+      });
     return docSnap.exists() ? (docSnap.data() as UserProfile) : null;
   } catch (error) {
-    console.error('Error fetching profile:', error);
+    addLog(`getUserProfile failed: ${error}`, 'ERROR');
     return null;
   }
 };
@@ -30,13 +35,22 @@ export const saveUserProfile = async (profile: UserProfile): Promise<void> => {
   }
 };
 
-export const getUserMemberships = async (uid: string): Promise<ClubMembership[]> => {
+export const getUserMemberships = async (
+  uid: string,
+  meta?: { ok: boolean }
+): Promise<ClubMembership[]> => {
   try {
     const q = query(collection(db, 'memberships'), where('uid', '==', uid));
-    const querySnapshot = await getDocsFromServer(q).catch(() => getDocs(q));
+    const querySnapshot = await withTimeout(getDocsFromServer(q), 5500, 'getUserMemberships')
+      .catch((err) => {
+        addLog(`getUserMemberships server fallback to cache: ${err?.code || err?.message || err}`, 'WARN');
+        return withTimeout(getDocs(q), 3000, 'getUserMemberships cache');
+      });
+    if (meta) meta.ok = !querySnapshot.metadata.fromCache;
     return querySnapshot.docs.map((d) => d.data() as ClubMembership);
   } catch (error) {
-    console.error('Error fetching memberships:', error);
+    addLog(`getUserMemberships failed: ${error}`, 'ERROR');
+    if (meta) meta.ok = false;
     return [];
   }
 };

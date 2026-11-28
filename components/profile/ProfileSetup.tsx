@@ -12,7 +12,7 @@ import { confirmAction } from '../../store/useConfirmStore';
 import { BrandHeaderLink } from '../common/BrandHeaderLink';
 
 export const ProfileSetup: React.FC = () => {
-  const { user, userProfile, memberships, clubs, clubSettings, activeClub, setUserProfile, logout, refreshMemberships, pendingInvite, setPendingInvite, setActiveClub } = useAppStore();
+  const { user, userProfile, memberships, accessGrants, clubs, clubSettings, activeClub, setUserProfile, logout, refreshMemberships, pendingInvite, setPendingInvite, setActiveClub } = useAppStore();
   const { isSuperAdmin } = usePermissions();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -66,9 +66,20 @@ export const ProfileSetup: React.FC = () => {
     restoreInvite();
   }, [searchParams, pendingInvite]);
 
+  const inviteParam = searchParams.get('invite');
+  const hasPermissionOrInvite = Boolean(
+    isSuperAdmin || memberships.length > 0 || accessGrants.length > 0 || pendingInvite || inviteParam
+  );
+
+  useEffect(() => {
+    if (user && !hasPermissionOrInvite) {
+      navigate('/', { replace: true });
+    }
+  }, [user, hasPermissionOrInvite, navigate]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user) return;
+    if (!user || !hasPermissionOrInvite) return;
     setLoading(true);
     setError(null);
 

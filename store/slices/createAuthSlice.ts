@@ -2,31 +2,22 @@ import { StateCreator } from 'zustand';
 import { AppState } from '../store';
 import { auth, googleProvider } from '../../firebase';
 import { signInWithPopup, signOut } from 'firebase/auth';
-import { getUserProfile, getUserMemberships } from '../../services/profileService';
+import { getUserMemberships } from '../../services/profileService';
 import { fetchGlobalConfig } from '../../services/syncService';
 import { fetchUserAccessGrants } from '../../services/auth/accessGrantService';
-import { clearProfileMemCache } from '../../services/membershipHydration';
-import { isGrantActive } from '../../services/auth/rbacService';
-import { canUserAccessClub } from '../../services/auth/clubVisibilityService';
 import { formatGoogleAuthError } from '../../services/auth/authErrorMessage';
+import {
+  APP_OWNER_EMAIL,
+  UNAUTHORIZED_ACCOUNT_MSG,
+  clearLocalCachesOnLogout,
+  resolveUserResources,
+} from '../../services/auth/userResourceLoader';
 import { UserProfile, ClubMembership, UserPermission, ClubID, AccessLevel } from '../../types';
-import { AccessGrant, ManagementTier } from '../../types/rbac';
+import { AccessGrant } from '../../types/rbac';
 
-export const APP_OWNER_EMAIL = 'shay4383@gmail.com';
+export { APP_OWNER_EMAIL };
 
-const clearLocalCachesOnLogout = () => {
-  clearProfileMemCache();
-  try {
-    localStorage.removeItem('etgarim-storage');
-    Object.keys(localStorage).forEach((key) => {
-      if (key.startsWith('teamplaner_wa_poll_sync_')) {
-        localStorage.removeItem(key);
-      }
-    });
-  } catch {
-    // Ignore storage access errors in restricted contexts
-  }
-};
+const inflightResourceLoads = new Map<string, Promise<void>>();
 
 export interface AuthSlice {
   user: { uid: string; email: string; isAdmin: boolean; isOwner?: boolean; photoURL?: string } | null;
@@ -87,7 +78,7 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
         isLoadingResources: true,
       });
       await get().loadUserResources(uid);
-      return true;
+      return Boolean(get().user);
     } catch (error) {
       console.error('Login error:', error);
       set({ authError: formatGoogleAuthError(error), isLoadingResources: false });
@@ -121,45 +112,64 @@ export const createAuthSlice: StateCreator<AppState, [], [], AuthSlice> = (set, 
 
   loadUserResources: async (uid) => {
     if (!uid) return;
-    set({ isLoadingResources: true });
-    try {
-      await fetchGlobalConfig(true);
-      const currentEmail = get().user?.email?.toLowerCase().trim() || auth.currentUser?.email?.toLowerCase().trim() || '';
-      const [profile, memberships, accessGrants] = await Promise.all([
-        getUserProfile(uid),
-        getUserMemberships(uid),
-        fetchUserAccessGrants(uid, currentEmail),
-      ]);
-      const { user, superAdmins, protectedAdmins, clubs, activeClub } = get();
-      const email = user?.email?.toLowerCase() || currentEmail;
-      const isOwner = email === APP_OWNER_EMAIL || protectedAdmins.some((a) => a.toLowerCase() === email);
-      const hasGlobalGrant = accessGrants.some(
-        (g) => isGrantActive(g) && g.scope.type === 'GLOBAL' && g.tier >= ManagementTier.GLOBAL_ADMIN
-      );
-      const isSuperAdmin = isOwner || hasGlobalGrant || superAdmins.some((a) => a.toLowerCase() === email);
+    const existing = inflightResourceLoads.get(uid);
+    if (existing) return existing;
 
-      const activeStillPermitted = canUserAccessClub({
-        clubId: activeClub,
-        userEmail: email,
-        isSuperAdmin,
-        isOwner,
-        memberships,
-        accessGrants,
-        clubs,
-      });
+    const task = (async () => {
+      set({ isLoadingResources: true });
+      try {
+        const currentUser = get().user;
+        const result = await resolveUserResources({
+          uid,
+          userEmail: currentUser?.email || '',
+          getStoreSnapshot: () => {
+            const s = get();
+            return {
+              superAdmins: s.superAdmins,
+              protectedAdmins: s.protectedAdmins,
+              clubs: s.clubs,
+              activeClub: s.activeClub,
+              hasPendingInvite: Boolean(s.pendingInvite),
+            };
+          },
+        });
 
-      set({
-        userProfile: profile,
-        memberships,
-        accessGrants,
-        user: user ? { ...user, isAdmin: isSuperAdmin, isOwner } : user,
-        activeClub: activeStillPermitted ? activeClub : null,
-        isLoadingResources: false,
-      });
-    } catch (e) {
-      console.error('Resource loading failed', e);
-      set({ isLoadingResources: false });
-    }
+        if (!result.authorized) {
+          await signOut(auth).catch(() => {});
+          clearLocalCachesOnLogout();
+          set({
+            user: null,
+            userProfile: null,
+            memberships: [],
+            accessGrants: [],
+            activeClub: null,
+            authError: UNAUTHORIZED_ACCOUNT_MSG,
+            isLoadingResources: false,
+          });
+          return;
+        }
+
+        const latestUser = get().user;
+        set({
+          userProfile: result.profile,
+          memberships: result.memberships,
+          accessGrants: result.accessGrants,
+          user: latestUser
+            ? { ...latestUser, isAdmin: result.isSuperAdmin, isOwner: result.isOwner }
+            : latestUser,
+          activeClub: result.activeStillPermitted ? get().activeClub : null,
+          isLoadingResources: false,
+        });
+      } catch (e) {
+        console.error('Resource loading failed', e);
+        set({ isLoadingResources: false });
+      } finally {
+        inflightResourceLoads.delete(uid);
+      }
+    })();
+
+    inflightResourceLoads.set(uid, task);
+    return task;
   },
 
   setAuthInitialized: (val) => set({ authInitialized: val }),

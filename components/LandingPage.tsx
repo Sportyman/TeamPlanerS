@@ -8,6 +8,7 @@ import { ScopedClubsSection } from './home/ScopedClubsSection';
 import { HomeMenuDrawer } from './home/HomeMenuDrawer';
 import { BrandHeaderLink } from './common/BrandHeaderLink';
 import { TempScreenshotButton } from './common/TempScreenshotButton';
+import { TempLogButton } from './common/TempLogButton';
 
 interface LandingPageProps {
   onLockSplash?: () => void;
@@ -44,6 +45,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
             )}
             <BrandHeaderLink onBeforeNavigate={() => setMenuOpen(false)} />
             <TempScreenshotButton />
+            <TempLogButton />
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
@@ -131,6 +133,9 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
           tierLabel={tierLabel}
           authorizedClubs={visibility?.authorizedClubs || []}
           canAccessSuperAdmin={Boolean(visibility?.canAccessSuperAdmin)}
+          hasSystemAccess={Boolean(
+            visibility?.canAccessSuperAdmin || (visibility?.authorizedClubs.length || 0) > 0
+          )}
           onSelectClub={handleSelectClub}
           onLockSplash={onLockSplash}
           onLogout={handleLogout}

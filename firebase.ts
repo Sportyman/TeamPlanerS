@@ -1,7 +1,7 @@
 
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { getFirestore } from "firebase/firestore";
+import { Firestore, getFirestore, initializeFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCybT80k4jJCoqw-9WVleR2cJYMdl2pELU",
@@ -15,9 +15,17 @@ const firebaseConfig = {
 // Initialize Firebase
 const app = initializeApp(firebaseConfig);
 
+const initDb = (): Firestore => {
+  try {
+    return initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+  } catch {
+    return getFirestore(app);
+  }
+};
+
 // Export services
 export const auth = getAuth(app);
-export const db = getFirestore(app);
+export const db = initDb();
 export const googleProvider = new GoogleAuthProvider();
 
 export default app;

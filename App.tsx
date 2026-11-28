@@ -56,16 +56,16 @@ const AppContent: React.FC<{ children: React.ReactNode; skipClubLoading?: boolea
 
 const App: React.FC = () => {
   const { loadUserResources, setAuthInitialized } = useAppStore();
-  const initializedRef = useRef(false);
+  const startupLoggedRef = useRef(false);
   const wasSignedInRef = useRef(false);
   const { showSplash, resetSignal, unlock, lockNow } = useSeaSplitLock();
 
   useEffect(() => {
-    if (initializedRef.current) return;
-    initializedRef.current = true;
-
     installGlobalErrorListeners();
-    addLog(`System starting v${APP_VERSION}`, 'INFO', { route: window.location.hash || '#/' });
+    if (!startupLoggedRef.current) {
+      startupLoggedRef.current = true;
+      addLog(`System starting v${APP_VERSION}`, 'INFO', { route: window.location.hash || '#/' });
+    }
     const onHashChange = () => addLog(`Route -> ${window.location.hash || '#/'}`, 'NAV');
     window.addEventListener('hashchange', onHashChange);
 
@@ -103,6 +103,8 @@ const App: React.FC = () => {
           user: { uid: firebaseUser.uid, email, isAdmin: isSuperAdmin, isOwner, photoURL: firebaseUser.photoURL || undefined },
           isLoadingResources: true,
         });
+        setAuthInitialized(true);
+        addLog('Auth state: signed-in user detected', 'SYNC', { emailVerified: firebaseUser.emailVerified, isOwner, isSuperAdmin });
         await loadUserResources(firebaseUser.uid);
       } else {
         if (wasSignedInRef.current) {
@@ -114,8 +116,9 @@ const App: React.FC = () => {
           user: null, userProfile: null, memberships: [], accessGrants: [], people: [], invites: [],
           superAdmins: [], protectedAdmins: [], permissions: [], snapshots: {}, isLoadingResources: false,
         });
+        setAuthInitialized(true);
+        addLog('Auth state: no active user', 'SYNC');
       }
-      setAuthInitialized(true);
     });
 
     return () => { unsubscribe(); window.removeEventListener('hashchange', onHashChange); };

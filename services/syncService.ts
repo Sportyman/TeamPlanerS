@@ -8,6 +8,7 @@ import { hydratePeopleFromMemberships } from './membershipHydration';
 import { resolveEffectiveClubAccess } from './auth/rbacService';
 import { recordClubAttendance } from './clubAttendanceService';
 import { addLog, downloadSystemLogs, registerTelemetryProvider } from './logging/systemLogger';
+import { withTimeout } from './firestoreTimeout';
 
 export { addLog, downloadSystemLogs, recordClubAttendance };
 
@@ -20,6 +21,9 @@ registerTelemetryProvider(() => {
     presentCount: (s.activeClub ? s.sessions[s.activeClub]?.presentPersonIds?.length : 0) || 0,
     notificationsCount: s.notifications.length,
     authenticated: Boolean(s.user), isSuperAdmin: Boolean(s.user?.isAdmin),
+    authInitialized: s.authInitialized, isLoadingResources: s.isLoadingResources,
+    membershipsCount: s.memberships.length, accessGrantsCount: s.accessGrants.length,
+    locationsCount: s.locations.length, authError: Boolean(s.authError),
   } as Record<string, unknown>;
 });
 
@@ -136,15 +140,22 @@ export const fetchGlobalConfig = async (force = false) => {
     inflightGlobalConfig = (async () => {
         const { setGlobalConfig, mergeCloudClubs, setLocations, user } = useAppStore.getState();
         try {
-            const docSnap = await getDoc(doc(db, 'config', 'global'));
-            if (docSnap.exists()) {
+            const docSnap = await withTimeout(getDoc(doc(db, 'config', 'global')), 6000, 'config/global').catch(() => null);
+            if (docSnap?.exists()) {
                 const d = docSnap.data();
                 setGlobalConfig({ superAdmins: d.superAdmins || [], protectedAdmins: d.protectedAdmins || [], permissions: d.permissions || [] });
             }
-            const [catalog, locs] = await Promise.all([fetchCloudClubsCatalog().catch(() => null), fetchGlobalLocations().catch(() => null)]);
+            const [catalog, locs] = await Promise.all([
+                withTimeout(fetchCloudClubsCatalog(), 6000, 'clubs catalog').catch(() => null),
+                withTimeout(fetchGlobalLocations(), 6000, 'locations catalog').catch(() => null),
+            ]);
             if (catalog) {
                 const clubs = user?.isAdmin
-                    ? await syncStrandedLocalClubsToCloud(useAppStore.getState().clubs, catalog.clubs, catalog.deletedIds)
+                    ? await withTimeout(
+                        syncStrandedLocalClubsToCloud(useAppStore.getState().clubs, catalog.clubs, catalog.deletedIds),
+                        6000,
+                        'sync stranded clubs'
+                      ).catch(() => catalog.clubs)
                     : catalog.clubs;
                 mergeCloudClubs(clubs, catalog.deletedIds);
             }

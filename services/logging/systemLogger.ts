@@ -85,6 +85,33 @@ export const installGlobalErrorListeners = () => {
   if (globalErrorsInstalled || typeof window === 'undefined') return;
   globalErrorsInstalled = true;
 
+  let capturingConsole = false;
+  const formatArgs = (args: unknown[]) =>
+    args
+      .map((a) => {
+        if (a instanceof Error) return `${a.name}: ${a.message}`;
+        if (typeof a === 'string') return a;
+        try { return JSON.stringify(a); } catch { return String(a); }
+      })
+      .join(' ')
+      .slice(0, 600);
+
+  const origError = console.error.bind(console);
+  console.error = (...args: unknown[]) => {
+    origError(...args);
+    if (capturingConsole) return;
+    capturingConsole = true;
+    try { addLog(`console.error: ${formatArgs(args)}`, 'ERROR'); } finally { capturingConsole = false; }
+  };
+
+  const origWarn = console.warn.bind(console);
+  console.warn = (...args: unknown[]) => {
+    origWarn(...args);
+    if (capturingConsole) return;
+    capturingConsole = true;
+    try { addLog(`console.warn: ${formatArgs(args)}`, 'WARN'); } finally { capturingConsole = false; }
+  };
+
   window.addEventListener('error', (event) => {
     addLog(`Uncaught Error: ${event.message || 'Unknown error'}`, 'ERROR', {
       source: event.filename ? event.filename.split('/').slice(-2).join('/') : undefined,

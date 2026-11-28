@@ -1,3 +1,3 @@
-export const APP_VERSION = '6.3.51';
+export const APP_VERSION = '6.3.54';
 export const LAST_COMMIT_MESSAGE =
-  'fix(auth): surface exact Firebase Auth error details (such as unauthorized-domain or popup-blocked) on Google sign-in failure';
+  'fix(auth): ensure onAuthStateChanged re-subscribes after React StrictMode dev remount so authInitialized resolves in preview';

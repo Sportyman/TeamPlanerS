@@ -11,6 +11,7 @@ interface HomeMenuDrawerProps {
   tierLabel: string;
   authorizedClubs: ScopedClubEntry[];
   canAccessSuperAdmin: boolean;
+  hasSystemAccess: boolean;
   onSelectClub: (clubId: string) => void;
   onLockSplash?: () => void;
   onLogout: () => void;
@@ -18,7 +19,7 @@ interface HomeMenuDrawerProps {
 
 export const HomeMenuDrawer: React.FC<HomeMenuDrawerProps> = ({
   isOpen, onClose, displayName, tierLabel, authorizedClubs,
-  canAccessSuperAdmin, onSelectClub, onLockSplash, onLogout,
+  canAccessSuperAdmin, hasSystemAccess, onSelectClub, onLockSplash, onLogout,
 }) => {
   if (!isOpen) return null;
 
@@ -56,14 +57,16 @@ export const HomeMenuDrawer: React.FC<HomeMenuDrawerProps> = ({
             </div>
           )}
 
-          <Link
-            to="/profile-setup?edit=true"
-            onClick={onClose}
-            className="w-full min-h-[44px] px-3 py-2.5 rounded-xl font-bold text-sm text-slate-700 hover:bg-sky-50 hover:text-brand-700 flex items-center gap-3 transition-colors"
-          >
-            <UserCheck size={18} className="text-slate-400 shrink-0" />
-            <span>פרופיל והגדרות אישיות</span>
-          </Link>
+          {hasSystemAccess && (
+            <Link
+              to="/profile-setup?edit=true"
+              onClick={onClose}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl font-bold text-sm text-slate-700 hover:bg-sky-50 hover:text-brand-700 flex items-center gap-3 transition-colors"
+            >
+              <UserCheck size={18} className="text-slate-400 shrink-0" />
+              <span>פרופיל והגדרות אישיות</span>
+            </Link>
+          )}
 
           {canAccessSuperAdmin && (
             <Link
@@ -87,14 +90,16 @@ export const HomeMenuDrawer: React.FC<HomeMenuDrawerProps> = ({
             </button>
           )}
 
-          <Link
-            to="/app/whatsapp/pairing"
-            onClick={onClose}
-            className="w-full min-h-[44px] px-3 py-2.5 rounded-xl font-bold text-sm text-slate-700 hover:bg-sky-50 hover:text-brand-700 flex items-center gap-3 transition-colors"
-          >
-            <Compass size={18} className="text-slate-400 shrink-0" />
-            <span>שיוך קבוצות וואטסאפ</span>
-          </Link>
+          {hasSystemAccess && (
+            <Link
+              to="/app/whatsapp/pairing"
+              onClick={onClose}
+              className="w-full min-h-[44px] px-3 py-2.5 rounded-xl font-bold text-sm text-slate-700 hover:bg-sky-50 hover:text-brand-700 flex items-center gap-3 transition-colors"
+            >
+              <Compass size={18} className="text-slate-400 shrink-0" />
+              <span>שיוך קבוצות וואטסאפ</span>
+            </Link>
+          )}
         </nav>
 
         <div className="p-3 border-t border-sky-100 bg-[#F4F8FC]">

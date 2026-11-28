@@ -5,6 +5,7 @@ import { useAppStore } from '../store';
 import { MarinaWeatherCard } from './weather/MarinaWeatherCard';
 import { HomeLoginPanel } from './home/HomeLoginPanel';
 import { BrandHeaderLink } from './common/BrandHeaderLink';
+import { TempLogButton } from './common/TempLogButton';
 
 export const Login: React.FC = () => {
   const { loginWithGoogle, user, activeClub, authError, setAuthError } = useAppStore();
@@ -36,8 +37,11 @@ export const Login: React.FC = () => {
   return (
     <div className="min-h-screen bg-[#F4F8FC] flex flex-col">
       <header className="sticky top-0 z-30 h-14 bg-white/90 backdrop-blur-md border-b border-sky-100 safe-area-top">
-        <div className="max-w-5xl mx-auto h-full px-4 flex items-center justify-between">
-          <BrandHeaderLink onBeforeNavigate={() => setAuthError(null)} />
+        <div className="max-w-5xl mx-auto h-full px-4 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <BrandHeaderLink onBeforeNavigate={() => setAuthError(null)} />
+            <TempLogButton />
+          </div>
           <button
             type="button"
             onClick={() => { setAuthError(null); navigate('/'); }}
