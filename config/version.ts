@@ -1,3 +1,3 @@
-export const APP_VERSION = '6.3.54';
+export const APP_VERSION = '6.3.55';
 export const LAST_COMMIT_MESSAGE =
-  'fix(auth): ensure onAuthStateChanged re-subscribes after React StrictMode dev remount so authInitialized resolves in preview';
+  'feat(attendance,whatsapp): split activity attendance by Members and Volunteers in poll option order, auto-add new poll voters to club roster, and classify general club roles by activity majority';

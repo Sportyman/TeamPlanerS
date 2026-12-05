@@ -3,6 +3,7 @@ import { db } from '../firebase';
 import { useAppStore } from '../store';
 import { ClubID, Gender, MembershipStatus, Person, Role } from '../types';
 import { buildNextActivityHistory } from './activityHistoryService';
+import { computeMajorityRoleForPerson } from './roleMajorityService';
 import { addLog } from './logging/systemLogger';
 
 export const recordClubAttendance = async (
@@ -12,15 +13,38 @@ export const recordClubAttendance = async (
 ) => {
   const today = new Date().toISOString().slice(0, 10);
   const nowIso = new Date().toISOString();
+  const nowMs = Date.now();
   const store = useAppStore.getState();
   const updatedMap = new Map<string, Person>();
   await Promise.all(
     attendedPeople.map(async (p) => {
       const savedBase = store.people.find((existing) => existing.clubId === clubId && existing.id === p.id);
-      const keepBaseRole = Boolean(savedBase && !savedBase.isWhatsAppGroupOnly && savedBase.role !== Role.UNASSIGNED);
-      const persistedRole = keepBaseRole ? savedBase!.role : p.role;
-      const { nextHistory, isNewDay, changedRoleOnSameDay } = buildNextActivityHistory(p, today, nowIso, pollMeta);
+      const basePerson = savedBase || p;
+      const { nextHistory, isNewDay, changedRoleOnSameDay } = buildNextActivityHistory(
+        { ...p, activityHistory: basePerson.activityHistory },
+        today,
+        nowIso,
+        pollMeta
+      );
       if (!isNewDay && !changedRoleOnSameDay) return;
+
+      const majority = computeMajorityRoleForPerson({
+        person: { ...basePerson, activityHistory: nextHistory },
+        voterIds: new Set(),
+        historicalVotes: [],
+      });
+      const manualTs = savedBase?.roleUpdatedAt ? Date.parse(savedBase.roleUpdatedAt) : 0;
+      const canApplyMajority = Boolean(
+        majority.majorityRole &&
+        (basePerson.role === Role.UNASSIGNED || manualTs === 0 || nowMs > manualTs)
+      );
+      const keepBaseRole = Boolean(savedBase && !savedBase.isWhatsAppGroupOnly && savedBase.role !== Role.UNASSIGNED);
+      const persistedRole = canApplyMajority
+        ? majority.majorityRole!
+        : keepBaseRole
+        ? savedBase!.role
+        : p.role;
+
       try {
         const payload: Record<string, any> = {
           uid: p.id, clubId, displayName: p.name, gender: p.gender || Gender.MALE,

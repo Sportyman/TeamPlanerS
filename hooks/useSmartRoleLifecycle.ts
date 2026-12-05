@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import { ClubID, Person, Role, getRoleLabel } from '../types';
-import { ResolvedPollSummary } from '../types/whatsapp';
+import { KeywordRule, PollVote, ResolvedPollSummary, WhatsAppMemberMapping } from '../types/whatsapp';
 import { AddNotificationOptions, NotificationAction } from '../store/slices/createNotificationSlice';
 import { getRoleStreakSuggestion, RoleStreakSuggestion } from '../services/activityHistoryService';
+import { syncGeneralClubMajorityRoles } from '../services/roleMajorityService';
 import { dismissRoleStreakPrompt, promoteClubBaseRole } from '../services/roleStreakService';
 import { updateClubPersonRole } from '../services/whatsapp/whatsappMutations';
 import { addLog } from '../services/syncService';
@@ -12,6 +13,9 @@ interface UseSmartRoleLifecycleParams {
   activeClub: ClubID | null;
   clubPeople: Person[];
   summary: ResolvedPollSummary | null;
+  mappings?: WhatsAppMemberMapping[];
+  historicalVotes?: PollVote[];
+  keywordRules?: KeywordRule[];
   usesSkippers?: boolean;
   onNotify: (msg: string, type?: 'INFO' | 'SUCCESS' | 'WARN', action?: NotificationAction, options?: AddNotificationOptions) => void;
 }
@@ -20,10 +24,14 @@ export const useSmartRoleLifecycle = ({
   activeClub,
   clubPeople,
   summary,
+  mappings = [],
+  historicalVotes = [],
+  keywordRules = [],
   usesSkippers = true,
   onNotify,
 }: UseSmartRoleLifecycleParams) => {
   const attemptedFirstRoleRef = useRef<Set<string>>(new Set());
+  const syncedMajorityByPersonRef = useRef<Map<string, string>>(new Map());
   const notifiedStreakRef = useRef<Set<string>>(new Set());
 
   // 1. First poll vote sets the participant's initial base role in this club (if UNASSIGNED)
@@ -54,7 +62,20 @@ export const useSmartRoleLifecycle = ({
         })
         .catch(() => {});
     });
-  }, [activeClub, summary, onNotify]);
+  }, [activeClub, summary, usesSkippers, onNotify]);
+
+  // 2. Keep general club role classified by majority (member vs volunteer) across club activities & polls
+  useEffect(() => {
+    if (!activeClub || clubPeople.length === 0) return;
+    syncGeneralClubMajorityRoles({
+      clubId: activeClub,
+      clubPeople,
+      mappings,
+      historicalVotes,
+      keywordRules,
+      syncedSigByPerson: syncedMajorityByPersonRef.current,
+    }).catch(() => {});
+  }, [activeClub, clubPeople, mappings, historicalVotes, keywordRules]);
 
   // 2. Detect 7+ consecutive activities with a different role -> suggest base role update to admin
   const roleSuggestions = useMemo<RoleStreakSuggestion[]>(() => {

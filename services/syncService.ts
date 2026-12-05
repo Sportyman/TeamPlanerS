@@ -113,6 +113,7 @@ export const addPersonToClubCloud = async (clubId: ClubID, person: Person) => {
         if (typeof person.attendanceCount === 'number') payload.attendanceCount = person.attendanceCount;
         payload.preferredBoatType = person.preferredBoatType || '';
         if (person.genderConstraint) payload.genderConstraint = person.genderConstraint;
+        if (person.roleUpdatedAt) payload.roleUpdatedAt = person.roleUpdatedAt;
         await setDoc(docRef, payload, { merge: true });
         addLog(`Person ${person.name} (${person.id}) synced to club ${clubId}`, 'SYNC', { role: person.role });
     } catch (error) {

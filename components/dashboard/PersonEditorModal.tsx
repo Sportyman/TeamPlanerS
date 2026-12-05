@@ -68,13 +68,15 @@ export const PersonEditorModal: React.FC<PersonEditorModalProps> = ({
         e.preventDefault();
         const fullName = `${firstName.trim()} ${lastName.trim()}`;
         if (!fullName.trim()) return;
+        const roleChanged = !isEdit || formData.role !== person?.role;
 
         onSave({ 
             ...formData, 
             id: formData.id || Date.now().toString(),
             name: fullName,
             firstName: firstName.trim(),
-            lastName: lastName.trim()
+            lastName: lastName.trim(),
+            ...(roleChanged ? { roleUpdatedAt: new Date().toISOString() } : {})
         } as Person);
     };
 

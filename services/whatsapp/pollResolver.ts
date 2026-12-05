@@ -130,6 +130,9 @@ export const resolvePollSummary = (params: {
     const profilePicUrl = vote.profilePicUrl || mapping?.profilePicUrl || (person ? profilePhotos[person.id] : undefined);
     const updatedRecently = recentlyChangedVoterIds.has(vote.voter);
 
+    const fallbackVirtualId = `wa_${sanitizeDocId(vote.voter).slice(0, 48)}`;
+    const resolvedId = person ? person.id : fallbackVirtualId;
+
     if (classification.intent === 'ATTENDING') {
       counts.totalAttending++;
       if (effectiveRole === Role.VOLUNTEER) counts.volunteers++;
@@ -138,8 +141,19 @@ export const resolvePollSummary = (params: {
       else if (effectiveRole === Role.MEMBER) counts.members++;
 
       if (classification.detectedIsSkipper || person?.isSkipper) counts.skippers++;
-      if (person) attendingSet.add(person.id);
-      else counts.unmappedAttending++;
+      if (person) {
+        attendingSet.add(person.id);
+      } else {
+        counts.unmappedAttending++;
+        if (
+          classification.detectedRole === Role.MEMBER ||
+          classification.detectedRole === Role.VOLUNTEER ||
+          classification.detectedRole === Role.INSTRUCTOR ||
+          classification.detectedRole === Role.GUEST
+        ) {
+          attendingSet.add(fallbackVirtualId);
+        }
+      }
     } else if (classification.intent === 'DECLINING') {
       counts.declining++;
     } else if (classification.intent === 'MAYBE') {
@@ -147,8 +161,7 @@ export const resolvePollSummary = (params: {
     }
 
     if (classification.intent !== 'UNVOTED') {
-      const statusKey = person ? person.id : `wa_${sanitizeDocId(vote.voter).slice(0, 48)}`;
-      personStatusMap[statusKey] = {
+      personStatusMap[resolvedId] = {
         intent: classification.intent,
         pollRole: effectiveRole !== Role.UNASSIGNED ? effectiveRole : classification.detectedRole,
         detectedIsSkipper: classification.detectedIsSkipper,

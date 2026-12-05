@@ -11,11 +11,12 @@ import { SessionPollBar } from '../whatsapp/SessionPollBar';
 import { VoteAlertsBanner } from '../whatsapp/VoteAlertsBanner';
 import { RoleStreakSuggestionsBanner } from '../whatsapp/RoleStreakSuggestionsBanner';
 import { UnmatchedPollsNotice } from '../whatsapp/UnmatchedPollsNotice';
-import { AttendancePersonCard } from './AttendancePersonCard';
+import { AttendanceCategorySection } from './AttendanceCategorySection';
 import { AttendanceToolbar, SortType } from './AttendanceToolbar';
 import { ParticipantContactSheet } from './ParticipantContactSheet';
 import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 import { getDefaultBoatDefs } from '../../services/clubEquipmentService';
+import { resolveCategoryOrder } from '../../services/session/attendanceGrouping';
 
 type WhatsAppHookState = ReturnType<typeof useWhatsAppPolls>;
 
@@ -81,6 +82,11 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
     return { checkedPeople: sortList(filtered.filter((p) => presentSet.has(p.id))), uncheckedPeople: sortList(filtered.filter((p) => !presentSet.has(p.id))) };
   }, [displayPeople, search, presentIds, sortBy]);
 
+  const categoryOrder = useMemo(
+    () => resolveCategoryOrder(activePoll, clubConfig.keywordRules),
+    [activePoll, clubConfig.keywordRules]
+  );
+
   const isUncheckedVisible = showUnchecked || checkedPeople.length === 0 || search.trim().length > 0;
   const stats = {
     vols: displayPeople.filter((p) => presentIds.includes(p.id) && (p.role === Role.VOLUNTEER || p.role === Role.INSTRUCTOR)).length,
@@ -126,21 +132,17 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
       />
 
       {checkedPeople.length > 0 && (
-        <div className={`space-y-2.5 rounded-2xl p-2.5 sm:p-3 transition-colors duration-500 ${sectionFlash ? 'bg-sky-100 border border-sky-300' : 'border border-transparent'}`}>
+        <div className={`space-y-3 rounded-2xl p-2.5 sm:p-3 transition-colors duration-500 ${sectionFlash ? 'bg-sky-100 border border-sky-300' : 'border border-transparent'}`}>
           <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500 tabular-nums">
             <span>מסומנים להיום ({checkedPeople.length})</span>
             {sectionFlash && <span className="text-sky-700 font-extrabold">עודכן אוטומטית מהסקר</span>}
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {checkedPeople.map((person) => (
-              <AttendancePersonCard
-                key={person.id} person={person} isPresent isLiveFlash={flashIds.has(person.id)}
-                pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
-                tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
-                onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
-              />
-            ))}
-          </div>
+          <AttendanceCategorySection
+            people={checkedPeople} isPresent categoryOrder={categoryOrder} flashIds={flashIds}
+            summary={summary} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
+            tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
+            onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
+          />
         </div>
       )}
 
@@ -157,16 +159,12 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
             </button>
           )}
           {isUncheckedVisible && (
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-              {uncheckedPeople.map((person) => (
-                <AttendancePersonCard
-                  key={person.id} person={person} isPresent={false} isLiveFlash={flashIds.has(person.id)}
-                  pollStatus={summary?.personStatusMap[person.id]} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
-                  tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
-                  onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
-                />
-              ))}
-            </div>
+            <AttendanceCategorySection
+              people={uncheckedPeople} isPresent={false} categoryOrder={categoryOrder} flashIds={flashIds}
+              summary={summary} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
+              tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
+              onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
+            />
           )}
         </div>
       )}

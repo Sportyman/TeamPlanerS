@@ -19,6 +19,7 @@ import { useWhatsAppGroupConfigActions } from './useWhatsAppGroupConfigActions';
 import { usePollDeleteActions } from './usePollDeleteActions';
 import { useSmartRoleLifecycle } from './useSmartRoleLifecycle';
 import { getClubCapabilities } from '../services/clubCapabilitiesService';
+import { autoAddNewPollVotersToClub } from '../services/whatsapp/pollVoterAutoAdd';
 
 const autoCheckedPollByClub = new Map<string, string>();
 
@@ -34,6 +35,7 @@ export const useWhatsAppPolls = () => {
   } = useWhatsAppSubscriptions({ userId: user?.uid, activeClub, people: clubPeople, preferredPollId: searchParams.get('pollId'), onNotify: addNotification });
 
   const attemptedAutoLinkRef = useRef<Set<string>>(new Set());
+  const attemptedAutoAddRef = useRef<Set<string>>(new Set());
   const profilePhotos = useMemo(() => Object.fromEntries(clubPeople.filter((p) => p.photoURL).map((p) => [p.id, p.photoURL!])), [clubPeople]);
 
   const activePoll = useMemo(() => relevantPolls.find((p) => p.pollId === selectedPollId) || null, [relevantPolls, selectedPollId]);
@@ -117,10 +119,47 @@ export const useWhatsAppPolls = () => {
     }).then((next) => { if (next) setPeople(next); }).catch(() => {});
   }, [activeClub, user, clubPeople, clubMappings, setPeople]);
 
+  useEffect(() => {
+    if (!activeClub || !user || !summary || summary.voters.length === 0) return;
+    let cancelled = false;
+    autoAddNewPollVotersToClub({
+      clubId: activeClub,
+      voters: summary.voters,
+      clubPeople,
+      usesSkippers,
+      updatedBy: user.email || user.uid,
+      attemptedKeys: attemptedAutoAddRef.current,
+    }).then((created) => {
+      if (cancelled || created.length === 0) return;
+      const latestPeople = useAppStore.getState().people;
+      const existingKeys = new Set(latestPeople.map((p) => `${p.clubId}:${p.id}`));
+      const toAppend = created.filter((p) => !existingKeys.has(`${p.clubId}:${p.id}`));
+      if (toAppend.length > 0) setPeople([...latestPeople, ...toAppend]);
+      addNotification(
+        created.length === 1
+          ? `נוסף משתתף חדש למאגר החוג מהסקר: ${created[0].name}`
+          : `נוספו ${created.length} משתתפים חדשים למאגר החוג מהסקר`,
+        'INFO',
+        undefined,
+        { dedupeKey: `auto-add:${activeClub}:${created.map((p) => p.id).sort().join(',')}` }
+      );
+    }).catch(() => {});
+    return () => { cancelled = true; };
+  }, [activeClub, user, summary, clubPeople, usesSkippers, setPeople, addNotification]);
+
   const availableGroups = useMemo(() => groupCatalog.map((g) => g.name), [groupCatalog]);
   const { linkClubGroup, unlinkClubGroup, saveConfig, setPollColor } = useWhatsAppGroupConfigActions({ activeClub, userId: user?.uid, isLoading, clubConfig, groupCatalog, onNotify: addNotification });
   const { hidePollsFromSite, restoreHiddenPolls, deletePollsPermanently } = usePollDeleteActions({ activeClub, clubConfig, onNotify: addNotification });
-  const { roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion } = useSmartRoleLifecycle({ activeClub, clubPeople, summary, usesSkippers, onNotify: addNotification });
+  const { roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion } = useSmartRoleLifecycle({
+    activeClub,
+    clubPeople,
+    summary,
+    mappings: clubMappings,
+    historicalVotes,
+    keywordRules: clubConfig.keywordRules,
+    usesSkippers,
+    onNotify: addNotification,
+  });
 
   const updateMemberRole = useCallback(async (person: Person, nextRole: Role, nextIsSkipper?: boolean, nextTags?: string[], nextPreferredBoatType?: string) => {
     if (!activeClub) return;
@@ -189,7 +228,7 @@ export const useWhatsAppPolls = () => {
 
   return {
     polls: relevantPolls, unmatchedPolls, hiddenPolls, allPollsCount: polls.length, activePoll, selectedPollId, setSelectedPollId, summary,
-    clubConfig, clubPeople, effectiveClubPeople, mappings: clubMappings, syncCandidates, availableGroups, groupCatalog, linkedGroupItems, voteAlerts,
+    clubConfig, clubPeople, generalClubPeople: baseUnifiedPeople, effectiveClubPeople, mappings: clubMappings, syncCandidates, availableGroups, groupCatalog, linkedGroupItems, voteAlerts,
     dismissAlert: useCallback((id: string) => setVoteAlerts((p) => p.filter((a) => a.id !== id)), [setVoteAlerts]),
     clearAlerts: useCallback(() => setVoteAlerts([]), [setVoteAlerts]),
     isLoading, error, retry, applyPollAttendance, linkVoterToPerson, confirmSyncCandidate, importRosterMembers, unlinkVoter,

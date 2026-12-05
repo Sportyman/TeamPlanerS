@@ -40,24 +40,24 @@ export const PeopleManagementView: React.FC<PeopleManagementViewProps> = ({
   const { usesSkippers } = getClubCapabilities(currentClub, boatDefinitions);
 
   const {
-    effectiveClubPeople, clubConfig, availableGroups, mappings, linkClubGroup, importRosterMembers,
+    generalClubPeople, effectiveClubPeople, clubConfig, availableGroups, mappings, linkClubGroup, importRosterMembers,
     roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion,
   } = useWhatsAppPolls();
 
   const highlightId = searchParams.get('highlight');
   useEffect(() => {
     if (!highlightId || handledHighlightRef.current === highlightId) return;
-    const match = (effectiveClubPeople.length > 0 ? effectiveClubPeople : people).find((p) => p.id === highlightId);
+    const match = (generalClubPeople.length > 0 ? generalClubPeople : people).find((p) => p.id === highlightId);
     if (match) { handledHighlightRef.current = highlightId; setEditingPerson(match); }
-  }, [highlightId, effectiveClubPeople, people]);
+  }, [highlightId, generalClubPeople, people]);
 
   const unifiedPeople = useMemo(() => {
-    const base = effectiveClubPeople.length > 0 ? effectiveClubPeople : people;
+    const base = generalClubPeople.length > 0 ? generalClubPeople : people;
     const sorted = sortAttendancePeople(base);
     const q = search.trim().toLowerCase();
     if (!q) return sorted;
     return sorted.filter((p) => p.name.toLowerCase().includes(q) || (p.phone || '').includes(q));
-  }, [effectiveClubPeople, people, search]);
+  }, [generalClubPeople, people, search]);
 
   const unlinkedMappings = useMemo(() => {
     const virtualIds = new Set(effectiveClubPeople.filter((p) => p.isWhatsAppGroupOnly).map((p) => p.id));
