@@ -3,6 +3,7 @@ import { ChevronDown, ChevronUp, TrendingDown, TrendingUp } from 'lucide-react';
 import { HourlyMarinePoint, SeaAlertEvaluation, SeaTrendNotice, WindUnit } from '../../types/weather';
 import { toWindUnitValue } from '../../services/weather/weatherDefaults';
 import { summarizeHourlyWindowTrends } from '../../services/weather/seaHourlyTrend';
+import { ActivityWeatherProfile } from '../../services/weather/activityWeatherProfiles';
 
 interface SeaHourlyStripProps {
   hourlyWindow: HourlyMarinePoint[];
@@ -14,6 +15,7 @@ interface SeaHourlyStripProps {
   maxWindSpeed?: number;
   evaluationStatus?: SeaAlertEvaluation['status'];
   trends?: SeaTrendNotice[];
+  profile?: ActivityWeatherProfile;
 }
 
 export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
@@ -26,25 +28,28 @@ export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
   maxWindSpeed,
   evaluationStatus,
   trends,
+  profile,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const sH = Number((startTime || '8').split(':')[0]);
+  const eH = endTime ? Math.max(sH, Number(endTime.split(':')[0])) : Math.min(23, sH + 2);
   const metricTrends = useMemo(
     () =>
       summarizeHourlyWindowTrends({
         hourlyWindow,
         windUnit,
+        startH: sH,
+        endH: eH,
         maxWaveCm,
         maxWindSpeed,
         evaluationStatus,
         flaggedTrends: trends,
+        profile,
       }),
-    [hourlyWindow, windUnit, maxWaveCm, maxWindSpeed, evaluationStatus, trends]
+    [hourlyWindow, windUnit, sH, eH, maxWaveCm, maxWindSpeed, evaluationStatus, trends, profile]
   );
 
   if (hourlyWindow.length === 0) return null;
-
-  const sH = Number((startTime || '8').split(':')[0]);
-  const eH = endTime ? Math.max(sH, Number(endTime.split(':')[0])) : Math.min(23, sH + 2);
   const getTrendColor = (direction: 'RISING' | 'FALLING', withinLimit: boolean, dark: boolean) => {
     if (direction === 'FALLING' || withinLimit) return dark ? 'text-emerald-700' : 'text-emerald-600';
     if (evaluationStatus === 'EXCEEDED') return dark ? 'text-red-700' : 'text-red-600';

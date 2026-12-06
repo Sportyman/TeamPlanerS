@@ -13,6 +13,7 @@ interface SeaForecastMetricsGridProps {
   waveTrend?: SeaTrendNotice;
   windTrend?: SeaTrendNotice;
   withinAllowedLimit: boolean;
+  flatSeaMaxWaveCm?: number;
 }
 
 export const SeaForecastMetricsGrid: React.FC<SeaForecastMetricsGridProps> = ({
@@ -25,8 +26,10 @@ export const SeaForecastMetricsGrid: React.FC<SeaForecastMetricsGridProps> = ({
   waveTrend,
   windTrend,
   withinAllowedLimit,
+  flatSeaMaxWaveCm = 20,
 }) => {
   const risingColor = withinAllowedLimit ? 'text-emerald-600' : 'text-red-600';
+  const isFlatSea = summary.peakWaveCm !== null && summary.peakWaveCm <= flatSeaMaxWaveCm;
 
   return (
     <div className={`grid gap-2.5 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 md:grid-cols-4'}`}>
@@ -36,10 +39,14 @@ export const SeaForecastMetricsGrid: React.FC<SeaForecastMetricsGridProps> = ({
           {waveTrend && (waveTrend.direction === 'RISING' ? <TrendingUp size={13} className={risingColor} /> : <TrendingDown size={13} className="text-emerald-600" />)}
         </div>
         <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
-          {summary.peakWaveCm !== null ? `${summary.peakWaveCm} ס״מ` : 'ים שקט'}
+          {isFlatSea ? 'ים פלטה' : summary.peakWaveCm !== null ? `${summary.peakWaveCm} ס״מ` : 'ים שקט'}
         </div>
         <div className={`text-[11px] font-semibold tabular-nums ${waveTrend && withinAllowedLimit ? 'text-emerald-700' : 'text-slate-500'}`}>
-          {waveTrend ? (waveTrend.impact === 'ENDANGERS' ? (withinAllowedLimit ? 'בעלייה (בטווח המותר)' : 'מגמת עלייה מסכנת') : 'מגמת ירידה מאפשרת') : `סף: ${effectiveConfig.maxWaveCm} ס״מ`}
+          {waveTrend
+            ? (waveTrend.impact === 'ENDANGERS' ? (withinAllowedLimit ? 'בעלייה (בטווח המותר)' : 'מגמת עלייה מסכנת') : 'מגמת ירידה מאפשרת')
+            : isFlatSea
+            ? `${summary.peakWaveCm} ס״מ · סף: ${effectiveConfig.maxWaveCm} ס״מ`
+            : `סף: ${effectiveConfig.maxWaveCm} ס״מ`}
         </div>
       </div>
 

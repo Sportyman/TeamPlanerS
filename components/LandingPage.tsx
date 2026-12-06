@@ -9,6 +9,7 @@ import { HomeMenuDrawer } from './home/HomeMenuDrawer';
 import { BrandHeaderLink } from './common/BrandHeaderLink';
 import { TempScreenshotButton } from './common/TempScreenshotButton';
 import { TempLogButton } from './common/TempLogButton';
+import { PWAInstallButton } from './common/PWAInstallButton';
 
 interface LandingPageProps {
   onLockSplash?: () => void;
@@ -49,6 +50,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
+            <PWAInstallButton />
             {user && visibility?.canAccessSuperAdmin && (
               <button
                 type="button"

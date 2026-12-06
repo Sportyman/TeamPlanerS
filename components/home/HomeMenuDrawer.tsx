@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Compass, Lock, LogOut, Shield, UserCheck, Waves, X } from 'lucide-react';
 import { ScopedClubEntry } from '../../services/auth/clubVisibilityService';
 import { BrandHeaderLink } from '../common/BrandHeaderLink';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 interface HomeMenuDrawerProps {
   isOpen: boolean;
@@ -100,6 +101,7 @@ export const HomeMenuDrawer: React.FC<HomeMenuDrawerProps> = ({
               <span>שיוך קבוצות וואטסאפ</span>
             </Link>
           )}
+          <PWAInstallButton variant="menu" onAfterTrigger={onClose} />
         </nav>
 
         <div className="p-3 border-t border-sky-100 bg-[#F4F8FC]">

@@ -1,85 +1,77 @@
 import { ClubWeatherConfig, HourlyMarinePoint, SeaTrendNotice } from '../../types/weather';
+import { ActivityWeatherProfile, getWindMinDelta } from './activityWeatherProfiles';
+import { evaluateConsistentTrend, NumericSeriesPoint } from './seaRegression';
 import { formatWindUnitLabel, toWindUnitValue } from './weatherDefaults';
 
-interface SamplePoint {
-  hour: number;
-  val: number;
-}
-
-const detectMetricTrend = (params: {
-  samples: SamplePoint[];
-  startH: number;
+const detectSessionMetricTrend = (params: {
+  sessionPoints: NumericSeriesPoint[];
+  postPoints: NumericSeriesPoint[];
   threshold: number;
-  minSignificantDelta: number;
+  minDelta: number;
+  profile: ActivityWeatherProfile;
   metric: 'WAVE' | 'WIND';
   unitLabel: string;
 }): SeaTrendNotice | null => {
-  const { samples, startH, threshold, minSignificantDelta, metric, unitLabel } = params;
-  if (samples.length < 2 || threshold <= 0) return null;
+  const { sessionPoints, postPoints, threshold, minDelta, profile, metric, unitLabel } = params;
+  if (threshold <= 0) return null;
 
-  let minSample = samples[0];
-  let maxSample = samples[0];
-  let minIdx = 0;
-  let maxIdx = 0;
-
-  samples.forEach((s, idx) => {
-    if (s.val < minSample.val) {
-      minSample = s;
-      minIdx = idx;
-    }
-    if (s.val > maxSample.val) {
-      maxSample = s;
-      maxIdx = idx;
-    }
+  const evalTrend = evaluateConsistentTrend({
+    points: sessionPoints,
+    minDelta,
+    minStepConsistency: profile.minStepConsistency,
+    minRSquared: profile.minRSquared,
+    stepEpsilon: metric === 'WAVE' ? 1.5 : 0.25,
   });
 
-  const delta = Math.round((maxSample.val - minSample.val) * 10) / 10;
-  if (delta < minSignificantDelta) return null;
-
+  const label = metric === 'WAVE' ? 'בגובה הגלים' : 'בעוצמת הרוח';
   const cautionThreshold = threshold * 0.85;
-  const sessionSamples = samples.filter((s) => s.hour >= startH);
-  const lastSample = sessionSamples[sessionSamples.length - 1] || samples[samples.length - 1];
-  const sessionPeak = sessionSamples.reduce((best, s) => (s.val > best.val ? s : best), sessionSamples[0] || maxSample);
+  const approachFloor = threshold * profile.approachThresholdRatio;
 
-  // Rising trend peaking during/into the session at dangerous or borderline levels
-  if (maxIdx > minIdx && sessionPeak.val >= cautionThreshold && maxSample.hour >= startH) {
-    const crossesLimit = minSample.val <= threshold && maxSample.val > threshold;
-    const entersCaution = minSample.val < cautionThreshold && maxSample.val >= cautionThreshold;
-    const worsensInDanger = minSample.val > threshold && maxSample.val > minSample.val;
-    if (!crossesLimit && !entersCaution && !worsensInDanger) return null;
+  if (evalTrend) {
+    if (evalTrend.direction === 'RISING' && evalTrend.peakVal >= approachFloor) {
+      const crossesLimit = evalTrend.startVal <= threshold && evalTrend.peakVal > threshold;
+      const entersCaution = evalTrend.peakVal >= cautionThreshold;
+      const tail = crossesLimit
+        ? `חוצה את הסף (${threshold} ${unitLabel}) ומסכן את הפעילות`
+        : entersCaution
+        ? 'מתקרב לרמה גבולית לקראת סוף הפעילות'
+        : 'בעלייה מורגשת במהלך הפעילות (בטווח המותר)';
 
-    const label = metric === 'WAVE' ? 'בגובה הגלים' : 'בעוצמת הרוח';
-    const tail = crossesLimit
-      ? `חוצה את הסף (${threshold} ${unitLabel}) ומסכן את הפעילות`
-      : worsensInDanger
-      ? 'תנאי הים מחמירים ומסכנים את הפעילות'
-      : 'עולה לרמה גבולית לקראת ובזמן הפעילות';
+      return {
+        metric,
+        direction: 'RISING',
+        impact: entersCaution ? 'ENDANGERS' : 'ENABLES',
+        message: `מגמת עלייה ${label} (${evalTrend.startVal}→${evalTrend.endVal} ${unitLabel}) — ${tail}`,
+      };
+    }
 
-    return {
-      metric,
-      direction: 'RISING',
-      impact: 'ENDANGERS',
-      message: `מגמת עלייה ${label} (${minSample.val}→${maxSample.val} ${unitLabel}) — ${tail}`,
-    };
+    if (evalTrend.direction === 'FALLING' && evalTrend.peakVal >= approachFloor) {
+      const dropsBelowLimit = evalTrend.startVal > threshold && evalTrend.endVal <= threshold;
+      const tail = dropsBelowLimit
+        ? 'יורד מתחת לסף ומאפשר את קיום הפעילות'
+        : 'התנאים נרגעים בהדרגה לאורך הפעילות';
+
+      return {
+        metric,
+        direction: 'FALLING',
+        impact: 'ENABLES',
+        message: `מגמת ירידה ${label} (${evalTrend.startVal}→${evalTrend.endVal} ${unitLabel}) — ${tail}`,
+      };
+    }
   }
 
-  // Falling trend starting high before/at start and calming into safe/workable range
-  if (minIdx > maxIdx && maxSample.val >= cautionThreshold && lastSample.val < maxSample.val) {
-    const dropsBelowLimit = maxSample.val > threshold && lastSample.val <= threshold;
-    const clearsCaution = maxSample.val >= cautionThreshold && lastSample.val < threshold * 0.8;
-    if (!dropsBelowLimit && !clearsCaution) return null;
-
-    const label = metric === 'WAVE' ? 'בגובה הגלים' : 'בעוצמת הרוח';
-    const tail = dropsBelowLimit
-      ? 'יורד מתחת לסף ומאפשר את קיום הפעילות'
-      : 'התנאים נרגעים ומאפשרים פעילות בטוחה יותר';
-
-    return {
-      metric,
-      direction: 'FALLING',
-      impact: 'ENABLES',
-      message: `מגמת ירידה ${label} (${maxSample.val}→${lastSample.val} ${unitLabel}) — ${tail}`,
-    };
+  // Only flag after-hours jump if session itself stayed below limit and right afterward crosses threshold
+  if (sessionPoints.length > 0 && postPoints.length > 0) {
+    const sessionMax = Math.max(...sessionPoints.map((p) => p.val));
+    const postMax = Math.max(...postPoints.map((p) => p.val));
+    if (sessionMax <= threshold && postMax > threshold && postMax - sessionMax >= minDelta * 0.75) {
+      return {
+        metric,
+        direction: 'RISING',
+        impact: 'ENDANGERS',
+        message: `לאחר שעות הפעילות צפויה עלייה ${label} מעבר לסף (${postMax} ${unitLabel}) — מומלץ לסיים בזמן`,
+      };
+    }
   }
 
   return null;
@@ -90,48 +82,52 @@ export const analyzeSeaConditionsTrends = (params: {
   startH: number;
   endH: number;
   config: ClubWeatherConfig;
+  profile: ActivityWeatherProfile;
 }): SeaTrendNotice[] => {
-  const { dayPoints, startH, endH, config } = params;
-  const lookbackStart = Math.max(0, startH - 3);
-  const lookaheadEnd = Math.min(23, endH + 1);
-  const relevantPoints = dayPoints.filter((p) => {
+  const { dayPoints, startH, endH, config, profile } = params;
+  const sessionRaw = dayPoints.filter((p) => {
     const h = Number(p.isoHour.slice(11, 13));
-    return h >= lookbackStart && h <= lookaheadEnd;
+    return h >= startH && h <= endH;
+  });
+  const postRaw = dayPoints.filter((p) => {
+    const h = Number(p.isoHour.slice(11, 13));
+    return h > endH && h <= Math.min(23, endH + 2);
   });
 
-  if (relevantPoints.length < 2) return [];
+  if (sessionRaw.length < 2) return [];
 
-  const waveSamples: SamplePoint[] = relevantPoints
-    .filter((p) => p.waveHeightCm !== null)
-    .map((p) => ({ hour: Number(p.isoHour.slice(11, 13)), val: p.waveHeightCm! }));
-
-  const windSamples: SamplePoint[] = relevantPoints
-    .map((p) => ({
-      hour: Number(p.isoHour.slice(11, 13)),
-      val: toWindUnitValue(p.windSpeedKmh, config.windUnit),
-    }))
-    .filter((s): s is SamplePoint => s.val !== null);
+  const toSeries = (pts: HourlyMarinePoint[], extract: (p: HourlyMarinePoint) => number | null): NumericSeriesPoint[] =>
+    pts
+      .map((p) => ({ x: Number(p.isoHour.slice(11, 13)), val: extract(p) }))
+      .filter((s): s is NumericSeriesPoint => s.val !== null);
 
   const notices: SeaTrendNotice[] = [];
-  const waveTrend = detectMetricTrend({
-    samples: waveSamples,
-    startH,
-    threshold: config.maxWaveCm,
-    minSignificantDelta: 12,
-    metric: 'WAVE',
-    unitLabel: 'ס"מ',
-  });
-  if (waveTrend) notices.push(waveTrend);
 
-  const windTrend = detectMetricTrend({
-    samples: windSamples,
-    startH,
-    threshold: config.maxWindSpeed,
-    minSignificantDelta: config.windUnit === 'KN' ? 2.5 : 4.5,
-    metric: 'WIND',
-    unitLabel: formatWindUnitLabel(config.windUnit),
-  });
-  if (windTrend) notices.push(windTrend);
+  if (profile.usesWaves) {
+    const waveTrend = detectSessionMetricTrend({
+      sessionPoints: toSeries(sessionRaw, (p) => p.waveHeightCm),
+      postPoints: toSeries(postRaw, (p) => p.waveHeightCm),
+      threshold: config.maxWaveCm,
+      minDelta: profile.waveMinMeaningfulDeltaCm,
+      profile,
+      metric: 'WAVE',
+      unitLabel: 'ס"מ',
+    });
+    if (waveTrend) notices.push(waveTrend);
+  }
+
+  if (profile.usesWind) {
+    const windTrend = detectSessionMetricTrend({
+      sessionPoints: toSeries(sessionRaw, (p) => toWindUnitValue(p.windSpeedKmh, config.windUnit)),
+      postPoints: toSeries(postRaw, (p) => toWindUnitValue(p.windSpeedKmh, config.windUnit)),
+      threshold: config.maxWindSpeed,
+      minDelta: getWindMinDelta(profile, config.windUnit),
+      profile,
+      metric: 'WIND',
+      unitLabel: formatWindUnitLabel(config.windUnit),
+    });
+    if (windTrend) notices.push(windTrend);
+  }
 
   return notices;
 };

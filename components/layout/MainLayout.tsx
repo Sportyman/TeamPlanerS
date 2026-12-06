@@ -10,6 +10,7 @@ import { subscribeToClubNotifications } from '../../services/notificationService
 import { BrandHeaderLink } from '../common/BrandHeaderLink';
 import { TempScreenshotButton } from '../common/TempScreenshotButton';
 import { TempLogButton } from '../common/TempLogButton';
+import { PWAInstallButton } from '../common/PWAInstallButton';
 
 const resolveNotificationTarget = (n: Notification): NotificationAction | null => {
   if (n.action?.to) return n.action;
@@ -99,6 +100,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
           <NavLink to="/app/whatsapp/pairing" icon={<Link2 size={18} />} text="שיוך קבוצת וואטסאפ" />
           {isClubAdmin && <><NavLink to="/app/manage" icon={<LayoutGrid size={18} />} text="ניהול חוג" /><NavLink to="/app/manage?view=INVITES" icon={<Sparkles size={18} />} text="לינקים וצירוף" /></>}
           {isSuperAdmin && <><div className="h-px bg-slate-100 my-3" /><NavLink to="/super-admin" icon={<Shield size={18} />} text="ניהול מערכת" /></>}
+          <div className="pt-1"><PWAInstallButton variant="menu" onAfterTrigger={() => setIsMenuOpen(false)} /></div>
         </div>
         <div className="p-3 border-t border-slate-100 bg-slate-50 space-y-1">
           <button onClick={() => navigate('/')} className="w-full min-h-[44px] flex items-center gap-3 px-4 text-slate-700 hover:text-brand-700 font-bold text-sm rounded-xl"><Home size={18} /><span>דף הבית</span></button>
@@ -117,6 +119,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
+              <div className="hidden sm:block"><PWAInstallButton /></div>
               <div className="relative">
                 <button onClick={() => { setIsNotifOpen(!isNotifOpen); clearUnread(); }} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-brand-700 hover:bg-sky-50 transition-colors relative" aria-label="התראות">
                   <Bell size={20} />

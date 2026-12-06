@@ -16,6 +16,7 @@ import { AuthGuard } from './components/auth/AuthGuard';
 import { MainLayout } from './components/layout/MainLayout';
 import { LoadingScreen } from './components/layout/LoadingScreen';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { SeaSplitLockScreen } from './components/splash/SeaSplitLockScreen';
 import { useSeaSplitLock } from './hooks/useSeaSplitLock';
 import { AccessLevel } from './types';
@@ -153,6 +154,7 @@ const App: React.FC = () => {
         />
       )}
       <ConfirmDialog />
+      <OfflineIndicator />
     </Router>
   );
 };

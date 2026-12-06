@@ -3,6 +3,7 @@ import { ClubWeatherConfig, HourlyMarinePoint, SeaAlertEvaluation, SessionWeathe
 import { COASTAL_PRESET_COORDS, formatWindUnitLabel, getWmoWeatherLabelHe, toWindUnitValue } from './weatherDefaults';
 import { computeNextClubSession, formatDisplayDateHe } from '../scheduleService';
 import { analyzeSeaConditionsTrends } from './seaTrendAnalyzer';
+import { ActivityWeatherProfile, resolveActivityWeatherProfile } from './activityWeatherProfiles';
 
 export interface ResolvedForecastTarget {
   targetDate: string;
@@ -87,8 +88,9 @@ export const evaluateSessionWeather = (params: {
   target: ResolvedForecastTarget;
   config: ClubWeatherConfig;
   fetchedAtIso: string;
+  profile?: ActivityWeatherProfile;
 }): SessionWeatherSummary => {
-  const { hourly, target, config, fetchedAtIso } = params;
+  const { hourly, target, config, fetchedAtIso, profile = resolveActivityWeatherProfile() } = params;
   const startH = hourNum(target.startTime, 8);
   const endH = target.endTime ? Math.max(startH, hourNum(target.endTime, startH + 2)) : Math.min(23, startH + 2);
   const dayPoints = hourly.filter((p) => p.isoHour.startsWith(target.targetDate));
@@ -146,7 +148,8 @@ export const evaluateSessionWeather = (params: {
     }
   }
 
-  const trends = analyzeSeaConditionsTrends({ dayPoints, startH, endH, config });
+  const trends = analyzeSeaConditionsTrends({ dayPoints, startH, endH, config, profile });
+  const isFlatSea = peakWaveCm !== null && peakWaveCm <= profile.flatSeaMaxWaveCm;
   const customSuffix = config.customWarningNote?.trim() ? ` · הערת מדריך: ${config.customWarningNote.trim()}` : '';
   const evaluation: SeaAlertEvaluation = exceeded
     ? config.actionOnExceed === 'RECOMMEND_RELOCATE'
@@ -170,7 +173,7 @@ export const evaluateSessionWeather = (params: {
     : {
         status: 'SAFE', reasons: [], trends,
         recommendationTitle: 'תנאי הים בטווח הבטוח שהוגדר לחוג',
-        recommendationBody: 'תנאים נוחים לקיום הפעילות במועדון.',
+        recommendationBody: isFlatSea ? 'ים פלטה · תנאים נוחים לקיום הפעילות במועדון.' : 'תנאים נוחים לקיום הפעילות במועדון.',
       };
 
   return {

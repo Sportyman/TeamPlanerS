@@ -7,6 +7,7 @@ import { searchPlacesInIsrael } from '../services/geocodingService';
 import { fetchOpenMeteoMarineForecast } from '../services/weather/openMeteoService';
 import { evaluateSessionWeather, resolveSessionForecastTarget } from '../services/weather/seaConditionsEvaluator';
 import { getDefaultWeatherConfig } from '../services/weather/weatherDefaults';
+import { resolveActivityWeatherProfile } from '../services/weather/activityWeatherProfiles';
 
 const geocodeFallbackCache = new Map<string, { lat: number; lng: number } | null>();
 
@@ -23,7 +24,9 @@ export const useClubWeatherForecast = ({
   timeOverride,
   configOverride,
 }: UseClubWeatherForecastOptions) => {
-  const { locations, setLocations } = useAppStore();
+  const { locations, clubSettings, setLocations } = useAppStore();
+  const boatDefs = club ? clubSettings[club.id]?.boatDefinitions : undefined;
+  const activityProfile = useMemo(() => resolveActivityWeatherProfile(club, boatDefs), [club, boatDefs]);
   const [resolvedGeo, setResolvedGeo] = useState<{ key: string; lat: number; lng: number } | null>(null);
   const [summary, setSummary] = useState<SessionWeatherSummary | null>(null);
   const [isLoading, setIsLoading] = useState(false);
@@ -106,6 +109,7 @@ export const useClubWeatherForecast = ({
           target: targetWithCoords,
           config: effectiveConfig,
           fetchedAtIso: forecast.fetchedAtIso,
+          profile: activityProfile,
         });
         setSummary(evaluated);
       })
@@ -117,7 +121,7 @@ export const useClubWeatherForecast = ({
       });
 
     return () => { cancelled = true; };
-  }, [effectiveConfig, targetWithCoords, reloadNonce]);
+  }, [effectiveConfig, targetWithCoords, activityProfile, reloadNonce]);
 
   const refresh = useCallback(() => setReloadNonce((n) => n + 1), []);
   const missingLocation = Boolean(
@@ -131,6 +135,7 @@ export const useClubWeatherForecast = ({
     missingLocation,
     target: targetWithCoords,
     effectiveConfig,
+    activityProfile,
     refresh,
   };
 };

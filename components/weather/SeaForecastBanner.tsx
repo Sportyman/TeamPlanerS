@@ -37,7 +37,7 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
   club, isAdmin = false, dateOverride, timeOverride, configOverride, compact = false,
 }) => {
   const [minimized, setMinimized] = useState<boolean>(readInitialMinimized);
-  const { summary, isLoading, error, missingLocation, target, effectiveConfig, refresh } = useClubWeatherForecast({
+  const { summary, isLoading, error, missingLocation, target, effectiveConfig, activityProfile, refresh } = useClubWeatherForecast({
     club, dateOverride, timeOverride, configOverride,
   });
 
@@ -178,6 +178,7 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
             waveTrend={waveTrend}
             windTrend={windTrend}
             withinAllowedLimit={withinAllowedLimit}
+            flatSeaMaxWaveCm={activityProfile.flatSeaMaxWaveCm}
           />
           <SeaHourlyStrip
             hourlyWindow={summary.hourlyWindow}
@@ -189,6 +190,7 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
             maxWindSpeed={effectiveConfig.maxWindSpeed}
             evaluationStatus={summary.evaluation.status}
             trends={trends}
+            profile={activityProfile}
           />
         </>
       )}

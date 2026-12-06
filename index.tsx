@@ -3,6 +3,9 @@ import ReactDOM from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { injectSpeedInsights } from '@vercel/speed-insights';
+import { registerSW } from 'virtual:pwa-register';
+
+registerSW({ immediate: true });
 
 // Initialize Vercel Speed Insights 
 injectSpeedInsights();
