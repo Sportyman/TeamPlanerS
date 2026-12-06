@@ -15,6 +15,7 @@ export interface PublicShareTeam {
 
 export interface PublicSharePayload {
   clubName: string;
+  clubDomain?: string;
   date: string;
   time: string;
   location: string;
@@ -72,6 +73,7 @@ export const buildPublicSharePayloadObject = (params: {
 
   return {
     clubName: safeText(params.club?.label, 80),
+    ...(params.club?.domainId ? { clubDomain: safeText(params.club.domainId, 40) } : {}),
     date: params.upcoming
       ? safeText(`${params.upcoming.dayName}, ${params.upcoming.displayDate}`, 60)
       : new Date().toLocaleDateString('he-IL'),
@@ -126,6 +128,7 @@ export const sanitizeParsedSharePayload = (raw: any): PublicSharePayload => {
   }));
   return {
     clubName: safeText(raw.clubName, 80),
+    ...(typeof raw.clubDomain === 'string' && raw.clubDomain.trim() ? { clubDomain: safeText(raw.clubDomain, 40) } : {}),
     date: safeText(raw.date, 60) || new Date().toLocaleDateString('he-IL'),
     time: safeText(raw.time, 40),
     location: safeText(raw.location, 100),

@@ -12,6 +12,7 @@ import { PairingShareModal } from './pairing/PairingShareModal';
 import { PairingAddMemberModal } from './pairing/PairingAddMemberModal';
 import { PairingPrintView } from './pairing/PairingPrintView';
 import { ParticipantContactSheet } from './session/ParticipantContactSheet';
+import { resolveClubTerminology } from '../services/clubTerminologyService';
 
 interface PairingBoardProps {
   effectivePeople?: Person[];
@@ -38,6 +39,8 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
   const future = activeClub ? futures[activeClub] : undefined;
   const boatDefinitions = boatDefs && boatDefs.length > 0 ? boatDefs : ((activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined) || []);
   const boatLabels: Record<string, string> = Object.fromEntries(boatDefinitions.map((d) => [d.id, d.label]));
+  const currentClubObj = clubs.find((c) => c.id === activeClub) || (activeClub ? { id: activeClub, label: '' } : null);
+  const terminology = resolveClubTerminology(currentClubObj, boatDefinitions.map((d) => d.label));
 
   const { createShareUrl } = usePairingShare({
     activeClub, teams: session?.teams || [], clubs, boatLabels, onNotify: addNotification,
@@ -73,9 +76,9 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
   const handleDeleteTeam = async (teamId: string, count: number) => {
     if (count > 0) {
       const ok = await confirmAction({
-        title: 'מחיקת כלי שיט',
-        message: `בסירה זו יש ${count} משתתפים. למחוק אותה בכל זאת? המשתתפים יישארו ברשימת הנוכחות.`,
-        confirmLabel: 'מחק סירה',
+        title: `מחיקת ${terminology.unitLabel}`,
+        message: `${terminology.inThisUnit} יש ${count} משתתפים. למחוק בכל זאת? המשתתפים יישארו ברשימת הנוכחות.`,
+        confirmLabel: `מחק ${terminology.unitLabel}`,
         tone: 'danger',
       });
       if (!ok) return;
@@ -84,7 +87,7 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
   };
 
   const handleRemoveMember = async (teamId: string, person: Person) => {
-    const ok = await confirmAction({ title: 'הסרת משתתף מסירה', message: `להסיר את ${person.name} מהסירה הנוכחית?`, confirmLabel: 'הסר', tone: 'danger' });
+    const ok = await confirmAction({ title: `הסרת משתתף מ${terminology.unitLabel}`, message: `להסיר את ${person.name} מ${terminology.unitDefinite}?`, confirmLabel: 'הסר', tone: 'danger' });
     if (ok) handleDeleteWithAnim(person.id, () => removeMemberFromTeam(teamId, person.id));
   };
 
@@ -110,7 +113,7 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
   }));
   const allClubPeople = effectivePeople && effectivePeople.length > 0 ? effectivePeople : people.filter((p) => p.clubId === activeClub);
   const assignments = new Map<string, string>();
-  session.teams.forEach((t, idx) => t.members.forEach((m) => assignments.set(m.id, `סירה ${idx + 1}`)));
+  session.teams.forEach((t, idx) => t.members.forEach((m) => assignments.set(m.id, `${terminology.unitLabel} ${idx + 1}`)));
 
   return (
     <div className="space-y-5 pb-16">
@@ -144,7 +147,7 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
         <div className="flex items-center gap-3">
           <h2 className="text-xl font-extrabold text-slate-900">לוח שיבוצים</h2>
           <button onClick={addManualTeam} className="min-h-[44px] bg-brand-600 hover:bg-brand-700 text-white px-3.5 rounded-xl flex items-center gap-1.5 text-sm font-bold whitespace-nowrap">
-            <Plus size={17} /> <span>הוסף סירה</span>
+            <Plus size={17} /> <span>הוסף {terminology.unitLabel}</span>
           </button>
         </div>
         <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
@@ -164,6 +167,7 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
             {session.teams.map((team: Team, index: number) => (
               <PairingTeamCard
                 key={team.id} team={team} index={index} boatDefinitions={boatDefinitions}
+                unitLabel={terminology.unitLabel} unitDefinite={terminology.unitDefinite}
                 swapSource={swapSource} deletingItems={deletingItems}
                 canViewMedical={canViewMedical} canViewPhones={canViewPhones}
                 onUpdateBoatType={updateTeamBoatType} onOpenAddMember={setAddMemberTeamId}

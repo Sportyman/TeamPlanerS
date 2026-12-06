@@ -7,6 +7,8 @@ interface PairingTeamCardProps {
   team: Team;
   index: number;
   boatDefinitions: BoatDefinition[];
+  unitLabel?: string;
+  unitDefinite?: string;
   swapSource: { teamId: string; index: number } | null;
   deletingItems: Set<string>;
   canViewMedical: boolean;
@@ -32,7 +34,7 @@ const getMemberStyle = (role: Role) => {
 const getRankColor = (rank: number) => (rank <= 2 ? 'text-red-500' : rank === 3 ? 'text-amber-500' : 'text-emerald-600');
 
 export const PairingTeamCard: React.FC<PairingTeamCardProps> = ({
-  team, index, boatDefinitions, swapSource, deletingItems, canViewMedical, canViewPhones,
+  team, index, boatDefinitions, unitLabel = 'קבוצה', unitDefinite = 'הקבוצה', swapSource, deletingItems, canViewMedical, canViewPhones,
   onUpdateBoatType, onOpenAddMember, onDeleteTeam, onRemoveMember, onSwapClick, onInspectContact,
 }) => {
   if (deletingItems.has(team.id)) return null;
@@ -69,7 +71,7 @@ export const PairingTeamCard: React.FC<PairingTeamCardProps> = ({
           <button type="button" onClick={() => onOpenAddMember(team.id)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-brand-700 rounded-xl hover:bg-white/80" title="הוסף משתתף" aria-label="הוסף משתתף">
             <UserPlus size={17} />
           </button>
-          <button type="button" onClick={() => onDeleteTeam(team.id, team.members.length)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-red-600 rounded-xl hover:bg-white/80" title="מחק סירה" aria-label="מחק סירה">
+          <button type="button" onClick={() => onDeleteTeam(team.id, team.members.length)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 hover:text-red-600 rounded-xl hover:bg-white/80" title={`מחק ${unitLabel}`} aria-label={`מחק ${unitLabel}`}>
             <Trash2 size={17} />
           </button>
         </div>
@@ -146,7 +148,7 @@ export const PairingTeamCard: React.FC<PairingTeamCardProps> = ({
                             type="button"
                             onClick={(e) => { e.stopPropagation(); onRemoveMember(team.id, member); }}
                             className="min-h-[44px] min-w-[40px] flex items-center justify-center text-slate-400 hover:text-red-600 rounded-lg hover:bg-white/80"
-                            title="הסר מהסירה"
+                            title={`הסר מ${unitDefinite}`}
                             aria-label={`הסר את ${member.name}`}
                           >
                             <X size={16} />
