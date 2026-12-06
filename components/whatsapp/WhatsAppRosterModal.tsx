@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ClubID, Person, Role, getRoleLabel } from '../../types';
 import { MatchCandidate, WhatsAppMemberMapping } from '../../types/whatsapp';
 import { getMappingUidForClub } from '../../services/whatsapp/pollMatching';
@@ -29,6 +29,12 @@ export const WhatsAppRosterModal: React.FC<WhatsAppRosterModalProps> = ({
   const [roleOverrides, setRoleOverrides] = useState<Record<string, Role>>({});
   const [candidateRoles, setCandidateRoles] = useState<Record<string, Role>>({});
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const availableGroups = useMemo(() => {
     const all = Array.from(new Set(mappings.flatMap((m) => m.groups || []).filter((g) => Boolean(g) && !isRawWhatsAppJid(g))));
@@ -73,14 +79,14 @@ export const WhatsAppRosterModal: React.FC<WhatsAppRosterModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4">
-      <div className="bg-white border border-slate-200 rounded-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-xs flex items-center justify-center p-4" onClick={onClose}>
+      <div className="bg-white border border-slate-200 rounded-2xl shadow-2xl w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="p-4 border-b border-slate-200 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
-            <Users size={18} className="text-brand-600" />
-            <h3 className="text-base font-black text-slate-900">כל חברי קבוצת הוואטסאפ של החוג ({mappings.length})</h3>
+          <div className="flex items-center gap-2 min-w-0">
+            <Users size={18} className="text-brand-600 shrink-0" />
+            <h3 className="text-base font-black text-slate-900 truncate">כל חברי קבוצת הוואטסאפ של החוג ({mappings.length})</h3>
           </div>
-          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 shrink-0"><X size={18} /></button>
         </div>
 
         <div className="p-4 overflow-y-auto space-y-4 flex-1">
@@ -139,23 +145,23 @@ export const WhatsAppRosterModal: React.FC<WhatsAppRosterModalProps> = ({
               <div className="p-8 text-center text-xs text-slate-500">לא נמצאו חברי קבוצה להצגה. ודא שהבוט פועל ומסונכרן לקבוצת החוג.</div>
             ) : (
               visibleRows.map(({ mapping: m, person }) => (
-                <div key={m.voterId} className="p-3 flex items-center justify-between gap-3">
+                <div key={m.voterId} className="p-3 flex items-center justify-between gap-3 min-w-0">
                   <div className="flex items-center gap-3 min-w-0 flex-1">
-                    {!person && <input type="checkbox" checked={selectedIds.has(m.voterId)} onChange={() => toggleSelect(m.voterId)} className="rounded border-slate-300" />}
+                    {!person && <input type="checkbox" checked={selectedIds.has(m.voterId)} onChange={() => toggleSelect(m.voterId)} className="rounded border-slate-300 shrink-0" />}
                     <WhatsAppAvatar name={pickPreferredDisplayName([m.pushName]) || formatVoterPhoneDisplay(m.phone, m.voterId) || '?'} src={m.profilePicUrl} />
-                    <div className="min-w-0">
+                    <div className="min-w-0 flex-1">
                       <div className="text-sm font-bold text-slate-900 truncate">{pickPreferredDisplayName([person?.name, m.pushName]) || formatVoterPhoneDisplay(m.phone, m.voterId)}</div>
                       <div className="text-xs text-slate-500 font-mono truncate" dir="ltr">{formatVoterPhoneDisplay(m.phone, m.voterId)} {m.groups?.length ? `· ${m.groups.join(', ')}` : ''}</div>
                     </div>
                   </div>
                   {person ? (
                     onUpdatePersonRole ? (
-                      <select value={person.role} onChange={(e) => onUpdatePersonRole(person, e.target.value as Role)} className="text-xs border border-emerald-200 rounded-lg px-2 py-1.5 bg-emerald-50 text-emerald-900 font-bold">
+                      <select value={person.role} onChange={(e) => onUpdatePersonRole(person, e.target.value as Role)} className="text-xs border border-emerald-200 rounded-lg px-2 py-1.5 bg-emerald-50 text-emerald-900 font-bold shrink-0">
                         <option value={Role.MEMBER}>{getRoleLabel(Role.MEMBER, person.gender)}</option><option value={Role.VOLUNTEER}>{getRoleLabel(Role.VOLUNTEER, person.gender)}</option><option value={Role.INSTRUCTOR}>{getRoleLabel(Role.INSTRUCTOR, person.gender)}</option><option value={Role.GUEST}>{getRoleLabel(Role.GUEST, person.gender)}</option>
                       </select>
-                    ) : <span className="text-xs font-bold text-emerald-700">משויך ({getRoleLabel(person.role, person.gender)})</span>
+                    ) : <span className="text-xs font-bold text-emerald-700 shrink-0">משויך ({getRoleLabel(person.role, person.gender)})</span>
                   ) : (
-                    <select value={roleOverrides[m.voterId] || defaultRole} onChange={(e) => setRoleOverrides((p) => ({ ...p, [m.voterId]: e.target.value as Role }))} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white">
+                    <select value={roleOverrides[m.voterId] || defaultRole} onChange={(e) => setRoleOverrides((p) => ({ ...p, [m.voterId]: e.target.value as Role }))} className="text-xs border border-slate-200 rounded-lg px-2 py-1.5 bg-white shrink-0">
                       <option value={Role.MEMBER}>חבר</option><option value={Role.VOLUNTEER}>מתנדב</option><option value={Role.INSTRUCTOR}>מדריך</option><option value={Role.GUEST}>אורח</option>
                     </select>
                   )}

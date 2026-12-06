@@ -3,6 +3,11 @@ import { StateCreator } from 'zustand';
 import { AppState } from '../store';
 import { ClubID, SessionState, BoatInventory, BoatDefinition, Person, PersonSnapshot } from '../../types';
 import { KAYAK_DEFINITIONS, SAILING_DEFINITIONS } from '../../mockData';
+import {
+  INITIAL_EMPTY_SESSION,
+  createInitialInventory,
+  syncSessionTeamsRoster,
+} from './sessionSliceHelpers';
 
 export interface AttendanceHistoryEntry {
   ids: string[];
@@ -13,11 +18,13 @@ export interface SessionSlice {
   sessions: Record<ClubID, SessionState>;
   snapshots: Record<ClubID, PersonSnapshot[]>;
   attendanceHistories: Record<ClubID, AttendanceHistoryEntry[]>;
+  attendanceRedoHistories: Record<ClubID, AttendanceHistoryEntry[]>;
 
   toggleAttendance: (id: string) => void;
-  setBulkAttendance: (ids: string[], label?: string) => void;
+  setBulkAttendance: (ids: string[], label?: string, recordHistory?: boolean) => void;
   syncLiveSessionRoster: (effectivePeople: Person[], presentIds: string[]) => void;
   undoAttendance: () => string | null;
+  redoAttendance: () => string | null;
   updateInventory: (inventory: BoatInventory) => void;
   addBoatDefinition: (def: BoatDefinition) => void;
   updateBoatDefinition: (def: BoatDefinition) => void;
@@ -27,23 +34,14 @@ export interface SessionSlice {
   deleteSnapshot: (snapshotId: string) => void;
 }
 
-// Helper to create initial inventory for default clubs
-const createInitialInventory = (defs: BoatDefinition[]): BoatInventory => {
-    const inv: BoatInventory = {};
-    defs.forEach(d => inv[d.id] = d.defaultCount);
-    return inv;
-};
-
-const INITIAL_EMPTY_SESSION = { inventory: {}, presentPersonIds: [], teams: [] };
-
 export const createSessionSlice: StateCreator<AppState, [], [], SessionSlice> = (set, get) => ({
-  // Initialize with default clubs' sessions to prevent 'Data missing' errors
   sessions: {
     'KAYAK': { ...INITIAL_EMPTY_SESSION, inventory: createInitialInventory(KAYAK_DEFINITIONS) },
     'SAILING': { ...INITIAL_EMPTY_SESSION, inventory: createInitialInventory(SAILING_DEFINITIONS) }
   },
   snapshots: {},
   attendanceHistories: {},
+  attendanceRedoHistories: {},
 
   toggleAttendance: (id) => set((state) => {
     const { activeClub } = state;
@@ -57,10 +55,11 @@ export const createSessionSlice: StateCreator<AppState, [], [], SessionSlice> = 
     return {
       sessions: { ...state.sessions, [activeClub]: { ...currentSession, presentPersonIds: newPresent } },
       attendanceHistories: { ...(state.attendanceHistories || {}), [activeClub]: [...prevHist, { ids: currentSession.presentPersonIds, label }].slice(-25) },
+      attendanceRedoHistories: { ...(state.attendanceRedoHistories || {}), [activeClub]: [] },
     };
   }),
 
-  setBulkAttendance: (ids, label = 'עדכון רשימת נוכחות') => set((state) => {
+  setBulkAttendance: (ids, label = 'עדכון רשימת נוכחות', recordHistory = true) => set((state) => {
     const { activeClub } = state;
     if (!activeClub) return state;
     const currentSession = state.sessions[activeClub] || { ...INITIAL_EMPTY_SESSION };
@@ -70,7 +69,10 @@ export const createSessionSlice: StateCreator<AppState, [], [], SessionSlice> = 
     const prevHist = state.attendanceHistories?.[activeClub] || [];
     return {
       sessions: { ...state.sessions, [activeClub]: { ...currentSession, presentPersonIds: ids } },
-      attendanceHistories: { ...(state.attendanceHistories || {}), [activeClub]: [...prevHist, { ids: prevIds, label }].slice(-25) },
+      ...(recordHistory ? {
+        attendanceHistories: { ...(state.attendanceHistories || {}), [activeClub]: [...prevHist, { ids: prevIds, label }].slice(-25) },
+        attendanceRedoHistories: { ...(state.attendanceRedoHistories || {}), [activeClub]: [] },
+      } : {}),
       ...(currentSession.teams.length > 0 ? { pairingDirty: true } : {}),
     };
   }),
@@ -80,29 +82,7 @@ export const createSessionSlice: StateCreator<AppState, [], [], SessionSlice> = 
     if (!activeClub) return state;
     const cur = state.sessions[activeClub];
     if (!cur || cur.teams.length === 0) return state;
-
-    const peopleMap = new Map(effectivePeople.map((p) => [p.id, p]));
-    const presentSet = new Set(presentIds);
-    let changed = false;
-
-    const nextTeams = cur.teams.map((team) => {
-      const filteredMembers = team.members.filter((m) => {
-        if (presentSet.has(m.id)) return true;
-        changed = true;
-        return false;
-      });
-      const updatedMembers = filteredMembers.map((m) => {
-        const fresh = peopleMap.get(m.id);
-        if (!fresh) return m;
-        if (fresh.role !== m.role || Boolean(fresh.isSkipper) !== Boolean(m.isSkipper) || fresh.name !== m.name) {
-          changed = true;
-          return { ...m, role: fresh.role, isSkipper: fresh.isSkipper, name: fresh.name, tags: fresh.tags };
-        }
-        return m;
-      });
-      return { ...team, members: updatedMembers };
-    });
-
+    const { changed, nextTeams } = syncSessionTeamsRoster(cur, effectivePeople, presentIds);
     if (!changed) return state;
     return {
       sessions: { ...state.sessions, [activeClub]: { ...cur, teams: nextTeams } },
@@ -111,17 +91,35 @@ export const createSessionSlice: StateCreator<AppState, [], [], SessionSlice> = 
   }),
 
   undoAttendance: () => {
-    const { activeClub, attendanceHistories, sessions } = get();
+    const { activeClub, attendanceHistories, attendanceRedoHistories, sessions } = get();
     if (!activeClub) return null;
     const hist = attendanceHistories[activeClub] || [];
     if (hist.length === 0) return null;
     const last = hist[hist.length - 1];
     const currentSession = sessions[activeClub] || { ...INITIAL_EMPTY_SESSION };
+    const prevRedo = attendanceRedoHistories?.[activeClub] || [];
     set({
       sessions: { ...sessions, [activeClub]: { ...currentSession, presentPersonIds: last.ids } },
       attendanceHistories: { ...attendanceHistories, [activeClub]: hist.slice(0, -1) },
+      attendanceRedoHistories: { ...(attendanceRedoHistories || {}), [activeClub]: [...prevRedo, { ids: currentSession.presentPersonIds, label: last.label }].slice(-25) },
     });
     return last.label;
+  },
+
+  redoAttendance: () => {
+    const { activeClub, attendanceHistories, attendanceRedoHistories, sessions } = get();
+    if (!activeClub) return null;
+    const redoHist = attendanceRedoHistories?.[activeClub] || [];
+    if (redoHist.length === 0) return null;
+    const next = redoHist[redoHist.length - 1];
+    const currentSession = sessions[activeClub] || { ...INITIAL_EMPTY_SESSION };
+    const prevHist = attendanceHistories[activeClub] || [];
+    set({
+      sessions: { ...sessions, [activeClub]: { ...currentSession, presentPersonIds: next.ids } },
+      attendanceHistories: { ...attendanceHistories, [activeClub]: [...prevHist, { ids: currentSession.presentPersonIds, label: next.label }].slice(-25) },
+      attendanceRedoHistories: { ...attendanceRedoHistories, [activeClub]: redoHist.slice(0, -1) },
+    });
+    return next.label;
   },
 
   updateInventory: (inventory) => set((state) => {

@@ -119,11 +119,11 @@ export const SessionManager: React.FC = () => {
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate">{currentClubLabel || 'פעילות'}</h1>
+      <div className="flex items-center justify-between gap-2 print:hidden">
+        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate min-w-0 flex-1">{currentClubLabel || 'פעילות'}</h1>
         {step === 3 && (
-          <button type="button" onClick={handleReset} className="min-h-[44px] px-4 rounded-xl text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 self-start sm:self-auto whitespace-nowrap">
-            <RotateCcw size={16} /> <span>איפוס אימון</span>
+          <button type="button" onClick={handleReset} className="min-h-[40px] px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+            <RotateCcw size={15} /> <span>איפוס אימון</span>
           </button>
         )}
       </div>
@@ -145,8 +145,12 @@ export const SessionManager: React.FC = () => {
         </div>
       )}
 
-      <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />
-      {showClubWeather ? <SeaForecastBanner club={currentClubObj} isAdmin={isStaff} compact /> : <MarinaWeatherCard variant="compact" />}
+      {step !== 3 && (
+        <>
+          <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />
+          {showClubWeather ? <SeaForecastBanner club={currentClubObj} isAdmin={isStaff} compact /> : <MarinaWeatherCard variant="compact" />}
+        </>
+      )}
 
       {step === 1 && (
         <AttendanceList people={clubPeople} presentIds={currentSession.presentPersonIds} whatsappState={whatsappState} onToggle={toggleAttendance} onBulkSelect={setBulkAttendance} onNext={handleAdvanceToEquipment} />

@@ -5,6 +5,7 @@ import {
   classifySelectedOptions,
   cleanWhatsAppPhone,
   formatVoterPhoneDisplay,
+  isNumericOnlyLabel,
   normalizeName,
   pickPreferredDisplayName,
   sanitizeDocId,
@@ -12,6 +13,13 @@ import {
 import { getMappingUidForClub } from './pollMatching';
 import { deduplicateClubPeople, getPersonCanonicalPhone, getPicKey } from './personDedup';
 import { getMappingCanonicalPhone } from './mappingDedup';
+
+const isPlaceholderPersonName = (name?: string): boolean => {
+  const trimmed = (name || '').trim();
+  if (!trimmed) return true;
+  if (trimmed === 'משתמש ללא פרופיל' || trimmed.includes('@')) return true;
+  return isNumericOnlyLabel(trimmed);
+};
 
 const buildHistoricalClassifications = (
   votes: PollVote[],
@@ -47,6 +55,8 @@ export const mergeClubRosterWithWhatsApp = (params: {
   const mappingByLinkedUid = new Map<string, WhatsAppMemberMapping>();
   const mappingByPhone = new Map<string, WhatsAppMemberMapping>();
   const mappingByPic = new Map<string, WhatsAppMemberMapping>();
+  const nameCounts = new Map<string, number>();
+  const mappingByUniqueName = new Map<string, WhatsAppMemberMapping>();
 
   mappings.forEach((m) => {
     const linkedUid = getMappingUidForClub(m, clubId);
@@ -56,6 +66,24 @@ export const mergeClubRosterWithWhatsApp = (params: {
     if (norm && !mappingByPhone.has(norm)) mappingByPhone.set(norm, m);
     const pic = getPicKey(m.profilePicUrl);
     if (pic && !mappingByPic.has(pic)) mappingByPic.set(pic, m);
+    const normPush = normalizeName(m.pushName);
+    if (normPush.length >= 3) {
+      nameCounts.set(normPush, (nameCounts.get(normPush) || 0) + 1);
+    }
+  });
+  mappings.forEach((m) => {
+    const normPush = normalizeName(m.pushName);
+    if (normPush.length >= 3 && normPush.includes(' ') && nameCounts.get(normPush) === 1) {
+      mappingByUniqueName.set(normPush, m);
+    }
+  });
+
+  const voteByPersonId = new Map<string, NonNullable<ResolvedPollSummary['voters']>[number]>();
+  (summary?.voters || []).forEach((v) => {
+    if (v.person?.id) {
+      const resolvedId = aliasToKeepId.get(v.person.id) || v.person.id;
+      if (!voteByPersonId.has(resolvedId)) voteByPersonId.set(resolvedId, v);
+    }
   });
 
   const existingIds = new Set(uniqueClubPeople.map((p) => p.id));
@@ -67,13 +95,31 @@ export const mergeClubRosterWithWhatsApp = (params: {
   const enrichedPeople: Person[] = uniqueClubPeople.map((person) => {
     const normPhone = getPersonCanonicalPhone(person);
     const picKey = getPicKey(person.photoURL);
+    const normPersonName = normalizeName(person.name);
+    const nameCandidate = normPersonName ? mappingByUniqueName.get(normPersonName) : undefined;
+    const nameCandPhone = nameCandidate ? getMappingCanonicalPhone(nameCandidate) : undefined;
     const matchedMapping = mappingByLinkedUid.get(person.id)
       || (normPhone ? mappingByPhone.get(normPhone) : undefined)
-      || (picKey ? mappingByPic.get(picKey) : undefined);
+      || (picKey ? mappingByPic.get(picKey) : undefined)
+      || (nameCandidate && (!normPhone || !nameCandPhone || normPhone === nameCandPhone) ? nameCandidate : undefined);
+    const matchedVote = voteByPersonId.get(person.id);
     const status = summary?.personStatusMap[person.id];
     const aliases = matchedMapping?.aliasVoterIds || (matchedMapping ? [matchedMapping.voterId] : []);
     const hist = aliases.map((id) => historicalClass.get(id)).find(Boolean);
-    const resolvedPhoto = person.photoURL || matchedMapping?.profilePicUrl;
+    const freshWaPhoto = matchedMapping?.profilePicUrl || matchedVote?.profilePicUrl;
+    const hasWhatsAppHostedPhoto = Boolean(person.photoURL && person.photoURL.includes('pps.whatsapp.net'));
+    const resolvedPhoto = (!person.photoURL || hasWhatsAppHostedPhoto)
+      ? (freshWaPhoto || person.photoURL)
+      : person.photoURL;
+    const resolvedPhone =
+      normPhone
+      || cleanWhatsAppPhone(person.phone)
+      || cleanWhatsAppPhone(matchedMapping?.phone, matchedMapping?.voterId)
+      || cleanWhatsAppPhone(matchedVote?.phone, matchedVote?.voterId)
+      || person.phone;
+    const resolvedName = isPlaceholderPersonName(person.name)
+      ? (pickPreferredDisplayName([matchedVote?.displayName, matchedMapping?.pushName, person.name]) || person.name)
+      : person.name;
     const sessionPollRole = status?.intent === 'ATTENDING' && status.pollRole && status.pollRole !== Role.UNASSIGNED
       ? status.pollRole
       : undefined;
@@ -82,7 +128,8 @@ export const mergeClubRosterWithWhatsApp = (params: {
 
     return {
       ...person,
-      phone: normPhone || cleanWhatsAppPhone(person.phone) || person.phone,
+      name: resolvedName,
+      phone: resolvedPhone,
       role: inferredRole,
       photoURL: resolvedPhoto,
       isSkipper: usesSkippers ? Boolean(person.isSkipper || (status?.intent === 'ATTENDING' && status.detectedIsSkipper) || (person.role === Role.UNASSIGNED && hist?.detectedIsSkipper)) : false,

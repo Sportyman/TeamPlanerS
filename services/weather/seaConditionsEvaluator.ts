@@ -170,7 +170,7 @@ export const evaluateSessionWeather = (params: {
     : {
         status: 'SAFE', reasons: [], trends,
         recommendationTitle: 'תנאי הים בטווח הבטוח שהוגדר לחוג',
-        recommendationBody: 'ניתן לקיים את הפעילות כמתוכנן בכפוף לבדיקת בטיחות בשטח.',
+        recommendationBody: 'תנאים נוחים לקיום הפעילות במועדון.',
       };
 
   return {

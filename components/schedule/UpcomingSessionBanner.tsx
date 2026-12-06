@@ -41,13 +41,13 @@ export const UpcomingSessionBanner: React.FC<UpcomingSessionBannerProps> = ({
   return (
     <>
       <div
-        className={`rounded-2xl border px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+        className={`rounded-2xl border px-3.5 sm:px-4 py-2.5 sm:py-3 flex items-start justify-between gap-2.5 ${
           upcoming.isOverridden
             ? 'bg-amber-50/85 border-amber-200 border-b-[4px] border-b-amber-300 text-amber-950'
             : 'surface-3d text-slate-800'
         }`}
       >
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm font-bold">
+        <div className="min-w-0 flex-1 flex flex-wrap items-center gap-x-3.5 gap-y-1 text-xs sm:text-sm font-bold">
           <div className="flex items-center gap-1.5 text-slate-900">
             <Calendar size={15} className="text-brand-600 shrink-0" />
             <span>האימון הקרוב: {upcoming.dayName}, {upcoming.displayDate}</span>
@@ -71,16 +71,15 @@ export const UpcomingSessionBanner: React.FC<UpcomingSessionBannerProps> = ({
         </div>
 
         {canEdit && (
-          <div className="flex items-center gap-2 shrink-0 print:hidden">
-            <button
-              type="button"
-              onClick={() => setShowOverrideModal(true)}
-              className="min-h-[40px] px-3 rounded-xl tile-3d text-xs font-bold text-slate-700 flex items-center gap-1.5 whitespace-nowrap"
-            >
-              <Edit2 size={13} />
-              <span>עדכון זמני</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowOverrideModal(true)}
+            aria-label="עדכון זמני למועד הקרוב"
+            title="עדכון זמני"
+            className="min-h-[34px] min-w-[34px] rounded-xl tile-3d text-slate-700 hover:text-brand-700 flex items-center justify-center shrink-0 print:hidden"
+          >
+            <Edit2 size={14} />
+          </button>
         )}
       </div>
 

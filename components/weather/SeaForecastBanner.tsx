@@ -1,13 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle2, Compass, Info, MapPin, RefreshCw, Settings2, Thermometer, TrendingDown, TrendingUp, Waves, Wind,
+  AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, MapPin, RefreshCw, TrendingDown, TrendingUp, Waves,
 } from 'lucide-react';
 import { Club } from '../../types';
 import { ClubWeatherConfig } from '../../types/weather';
 import { useClubWeatherForecast } from '../../hooks/useClubWeatherForecast';
-import { formatWindUnitLabel, getCompassDirectionHe, toWindUnitValue } from '../../services/weather/weatherDefaults';
+import { formatWindUnitLabel, toWindUnitValue } from '../../services/weather/weatherDefaults';
 import { SeaHourlyStrip } from './SeaHourlyStrip';
+import { SeaForecastMetricsGrid } from './SeaForecastMetricsGrid';
 
 interface SeaForecastBannerProps {
   club?: Club | null;
@@ -19,6 +20,11 @@ interface SeaForecastBannerProps {
   hideSettingsLink?: boolean;
 }
 
+const MINIMIZED_STORAGE_KEY = 'etgarim_sea_forecast_minimized';
+const readInitialMinimized = (): boolean => {
+  try { return localStorage.getItem(MINIMIZED_STORAGE_KEY) === '1'; } catch { return false; }
+};
+
 const STATUS_STYLE = {
   SAFE: { wrap: 'border-emerald-200 border-b-[4px] border-b-emerald-300 bg-gradient-to-b from-white to-emerald-50/70', badge: 'bg-emerald-600 text-white', title: 'text-emerald-950', body: 'text-emerald-900', icon: CheckCircle2 },
   CAUTION: { wrap: 'border-amber-200 border-b-[4px] border-b-amber-300 bg-gradient-to-b from-white to-amber-50/80', badge: 'bg-amber-600 text-white', title: 'text-amber-950', body: 'text-amber-900', icon: AlertTriangle },
@@ -28,11 +34,20 @@ const STATUS_STYLE = {
 } as const;
 
 export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
-  club, isAdmin = false, dateOverride, timeOverride, configOverride, compact = false, hideSettingsLink = false,
+  club, isAdmin = false, dateOverride, timeOverride, configOverride, compact = false,
 }) => {
+  const [minimized, setMinimized] = useState<boolean>(readInitialMinimized);
   const { summary, isLoading, error, missingLocation, target, effectiveConfig, refresh } = useClubWeatherForecast({
     club, dateOverride, timeOverride, configOverride,
   });
+
+  const toggleMinimized = () => {
+    setMinimized((prev) => {
+      const next = !prev;
+      try { localStorage.setItem(MINIMIZED_STORAGE_KEY, next ? '1' : '0'); } catch { /* ignore */ }
+      return next;
+    });
+  };
 
   if (!club || !effectiveConfig?.enabled || !target) return null;
 
@@ -82,15 +97,21 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
   const trends = summary.evaluation.trends || [];
   const waveTrend = trends.find((t) => t.metric === 'WAVE');
   const windTrend = trends.find((t) => t.metric === 'WIND');
+  const windOk = windVal === null || windVal <= effectiveConfig.maxWindSpeed;
+  const waveOk = summary.peakWaveCm === null || summary.peakWaveCm <= effectiveConfig.maxWaveCm;
+  const withinAllowedLimit = summary.evaluation.status !== 'EXCEEDED' && windOk && waveOk;
 
   return (
-    <section aria-label="תחזית ים, רוח וגלים" className={`rounded-3xl border p-4 space-y-3.5 shadow-[0_12px_28px_-14px_rgba(12,74,110,0.18)] print:hidden ${st.wrap}`}>
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
-        <div className="flex items-start gap-2.5 min-w-0">
+    <section
+      aria-label="תחזית ים, רוח וגלים"
+      className={`rounded-3xl border ${minimized ? 'p-3 sm:p-3.5' : 'p-4 space-y-3.5'} shadow-[0_12px_28px_-14px_rgba(12,74,110,0.18)] print:hidden ${st.wrap}`}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex items-start gap-2.5 min-w-0 flex-1">
           <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 shadow-sm ${st.badge}`}>
             <StatusIcon size={18} />
           </span>
-          <div className="min-w-0 space-y-0.5">
+          <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex flex-wrap items-center gap-2">
               <h3 className={`text-sm font-extrabold ${st.title}`}>{summary.evaluation.recommendationTitle}</h3>
               {summary.isOneOffLocation && (
@@ -102,7 +123,7 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
               <div className="space-y-1 pt-1">
                 {trends.map((t) => {
                   const Icon = t.direction === 'RISING' ? TrendingUp : TrendingDown;
-                  const tone = t.impact === 'ENDANGERS' ? 'text-red-800 font-bold' : 'text-emerald-800 font-bold';
+                  const tone = (t.impact === 'ENDANGERS' && !withinAllowedLimit) ? 'text-red-800 font-bold' : 'text-emerald-800 font-bold';
                   return (
                     <div key={`${t.metric}-${t.direction}`} className={`flex items-start gap-1.5 text-xs ${tone}`}>
                       <Icon size={14} className="shrink-0 mt-0.5" />
@@ -119,70 +140,56 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-start">
-          {isAdmin && !hideSettingsLink && (
-            <Link to="/app/manage?view=WEATHER" className="min-h-[44px] px-3 rounded-xl tile-3d text-slate-700 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap">
-              <Settings2 size={14} />
-              <span>הגדרות סף</span>
-            </Link>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {!summary.isForecastLimitedRange && (
+            <button
+              type="button"
+              onClick={toggleMinimized}
+              aria-expanded={!minimized}
+              aria-label={minimized ? 'הרחב פרטי תחזית ים' : 'צמצם תחזית ים'}
+              title={minimized ? 'הרחב תחזית' : 'צמצם תחזית'}
+              className="min-h-[36px] min-w-[36px] rounded-xl tile-3d text-slate-600 hover:text-brand-700 flex items-center justify-center shrink-0"
+            >
+              {minimized ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
+            </button>
           )}
           <button
             type="button"
             onClick={refresh}
             disabled={isLoading}
             aria-label="רענן תחזית ים"
-            className="min-h-[44px] min-w-[44px] rounded-xl tile-3d text-slate-600 disabled:opacity-50 flex items-center justify-center"
+            title="רענן תחזית ים"
+            className="min-h-[36px] min-w-[36px] rounded-xl tile-3d text-slate-600 disabled:opacity-50 flex items-center justify-center shrink-0"
           >
             <RefreshCw size={15} className={isLoading ? 'animate-spin text-brand-600' : ''} />
           </button>
         </div>
       </div>
 
-      {!summary.isForecastLimitedRange && (
+      {!summary.isForecastLimitedRange && !minimized && (
         <>
-          <div className={`grid gap-2.5 ${compact ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2 md:grid-cols-4'}`}>
-            <div className="rounded-2xl px-3 py-2.5 bg-gradient-to-b from-white via-[#F1FBFF] to-[#DFF3FA] border border-cyan-200/90 border-b-[4px] border-b-[#7CC5DF] shadow-[0_8px_16px_-10px_rgba(14,165,233,0.28)]">
-              <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500">
-                <span className="flex items-center gap-1.5"><Waves size={14} className="text-sky-600" /> גובה גלים</span>
-                {waveTrend && (waveTrend.direction === 'RISING' ? <TrendingUp size={13} className="text-red-600" /> : <TrendingDown size={13} className="text-emerald-600" />)}
-              </div>
-              <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">
-                {summary.peakWaveCm !== null ? `${summary.peakWaveCm} ס״מ` : 'ים שקט'}
-              </div>
-              <div className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                {waveTrend ? (waveTrend.impact === 'ENDANGERS' ? 'מגמת עלייה מסכנת' : 'מגמת ירידה מאפשרת') : `סף: ${effectiveConfig.maxWaveCm} ס״מ`}
-              </div>
-            </div>
-
-            <div className="rounded-2xl px-3 py-2.5 bg-gradient-to-b from-white via-[#F4F9FF] to-[#E3F0FC] border border-sky-200/90 border-b-[4px] border-b-[#94BEE5] shadow-[0_8px_16px_-10px_rgba(2,132,199,0.26)]">
-              <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500">
-                <span className="flex items-center gap-1.5"><Wind size={14} className="text-brand-600" /> רוח צפויה</span>
-                {windTrend && (windTrend.direction === 'RISING' ? <TrendingUp size={13} className="text-red-600" /> : <TrendingDown size={13} className="text-emerald-600" />)}
-              </div>
-              <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">{windVal !== null ? `${windVal} ${unitLabel}` : '—'}</div>
-              <div className="text-[11px] font-semibold text-slate-500 tabular-nums truncate">
-                {windTrend ? (windTrend.impact === 'ENDANGERS' ? 'מתחזקת לסף מסכן' : 'נחלשת לרמה מאפשרת') : gustVal !== null ? `משבים ${gustVal} · סף ${effectiveConfig.maxWindSpeed}` : `סף: ${effectiveConfig.maxWindSpeed} ${unitLabel}`}
-              </div>
-            </div>
-
-            <div className="rounded-2xl px-3 py-2.5 bg-gradient-to-b from-white via-[#F4FCF9] to-[#E3F7F0] border border-emerald-200/90 border-b-[4px] border-b-[#8AD2B9] shadow-[0_8px_16px_-10px_rgba(16,185,129,0.22)]">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500"><Compass size={14} className="text-emerald-600" /> כיוון ומחזור</div>
-              <div className="text-sm font-extrabold text-slate-900 mt-1 truncate">{getCompassDirectionHe(summary.windDirectionDeg)}</div>
-              <div className="text-[11px] font-semibold text-slate-500 tabular-nums">
-                {summary.wavePeriodSec !== null ? `מחזור: ${summary.wavePeriodSec} שנ׳` : `גל: ${getCompassDirectionHe(summary.waveDirectionDeg)}`}
-              </div>
-            </div>
-
-            <div className="rounded-2xl px-3 py-2.5 bg-gradient-to-b from-white via-[#FFF9F2] to-[#FCEBDB] border border-orange-200/90 border-b-[4px] border-b-[#E7AE7B] shadow-[0_8px_16px_-10px_rgba(234,88,12,0.22)]">
-              <div className="flex items-center gap-1.5 text-[11px] font-bold text-slate-500"><Thermometer size={14} className="text-orange-500" /> מזג אוויר</div>
-              <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">{summary.avgTempC !== null ? `${summary.avgTempC}°` : '—'}</div>
-              <div className="text-[11px] font-semibold text-slate-500 truncate tabular-nums">
-                {summary.weatherLabel}{summary.maxPrecipProbPct ? ` · ${summary.maxPrecipProbPct}% גשם` : ''}
-              </div>
-            </div>
-          </div>
-
-          <SeaHourlyStrip hourlyWindow={summary.hourlyWindow} startTime={summary.startTime} endTime={summary.endTime} windUnit={effectiveConfig.windUnit} unitLabel={unitLabel} />
+          <SeaForecastMetricsGrid
+            summary={summary}
+            effectiveConfig={effectiveConfig}
+            windVal={windVal}
+            gustVal={gustVal}
+            unitLabel={unitLabel}
+            compact={compact}
+            waveTrend={waveTrend}
+            windTrend={windTrend}
+            withinAllowedLimit={withinAllowedLimit}
+          />
+          <SeaHourlyStrip
+            hourlyWindow={summary.hourlyWindow}
+            startTime={summary.startTime}
+            endTime={summary.endTime}
+            windUnit={effectiveConfig.windUnit}
+            unitLabel={unitLabel}
+            maxWaveCm={effectiveConfig.maxWaveCm}
+            maxWindSpeed={effectiveConfig.maxWindSpeed}
+            evaluationStatus={summary.evaluation.status}
+            trends={trends}
+          />
         </>
       )}
     </section>

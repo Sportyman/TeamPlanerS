@@ -2,6 +2,7 @@ import React, { useEffect } from 'react';
 import { HeartPulse, MessageCircle, Phone, ShieldAlert, X } from 'lucide-react';
 import { Person, getRoleLabel } from '../../types';
 import { WhatsAppAvatar } from '../whatsapp/WhatsAppAvatar';
+import { getRealMedicalNotes } from '../../services/session/attendanceGrouping';
 
 interface ParticipantContactSheetProps {
   person: Person | null;
@@ -34,7 +35,7 @@ export const ParticipantContactSheet: React.FC<ParticipantContactSheetProps> = (
   if (!person) return null;
 
   const phone = canViewPhones ? (person.phone || '').trim() : '';
-  const medical = canViewMedical ? (person.notes || '').trim() : '';
+  const medical = canViewMedical ? getRealMedicalNotes(person.notes) : '';
 
   return (
     <div

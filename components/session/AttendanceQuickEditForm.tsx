@@ -3,22 +3,31 @@ import { Check, X } from 'lucide-react';
 import { DefaultBoatTypes, Person, Role, getRoleLabel } from '../../types';
 import { WhatsAppAvatar } from '../whatsapp/WhatsAppAvatar';
 import { personRequiresDouble } from '../../services/pairingHelpers';
+import { filterVisiblePersonTags } from '../../services/session/attendanceGrouping';
 
 interface AttendanceQuickEditFormProps {
   person: Person;
   showSkipper: boolean;
   tagsPlaceholder?: string;
   onCancel: () => void;
-  onSave: (person: Person, role: Role, isSkipper: boolean, tags: string[], preferredBoatType?: string) => Promise<void>;
+  onSave: (
+    person: Person,
+    role: Role,
+    isSkipper: boolean,
+    tags: string[],
+    preferredBoatType?: string,
+    nextName?: string
+  ) => Promise<void>;
 }
 
 export const AttendanceQuickEditForm: React.FC<AttendanceQuickEditFormProps> = ({
   person, showSkipper, tagsPlaceholder, onCancel, onSave,
 }) => {
+  const [name, setName] = useState<string>(person.name);
   const [role, setRole] = useState<Role>(person.role);
   const [isSkipper, setIsSkipper] = useState<boolean>(Boolean(person.isSkipper));
   const [requiresDouble, setRequiresDouble] = useState<boolean>(personRequiresDouble(person));
-  const [tagsText, setTagsText] = useState<string>((person.tags || []).filter((t) => t !== 'קבוצת וואטסאפ').join(', '));
+  const [tagsText, setTagsText] = useState<string>(filterVisiblePersonTags(person.tags).join(', '));
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -35,7 +44,9 @@ export const AttendanceQuickEditForm: React.FC<AttendanceQuickEditFormProps> = (
           if (person.preferredBoatType === DefaultBoatTypes.DOUBLE) nextPref = '';
         }
       }
-      await onSave(person, role, isSkipper, nextTags, nextPref);
+      const trimmedName = name.trim();
+      const nextName = trimmedName && trimmedName !== person.name ? trimmedName : undefined;
+      await onSave(person, role, isSkipper, nextTags, nextPref, nextName);
       onCancel();
     } finally {
       setSaving(false);
@@ -45,11 +56,18 @@ export const AttendanceQuickEditForm: React.FC<AttendanceQuickEditFormProps> = (
   return (
     <form onSubmit={handleSubmit} className="rounded-2xl border-2 border-brand-400 bg-white p-3.5 space-y-2.5 shadow-md text-right">
       <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <WhatsAppAvatar name={person.name} src={person.photoURL} sizeClass="w-8 h-8 text-xs" />
-          <span className="font-bold text-sm text-slate-900 truncate">{person.name}</span>
+        <div className="flex items-center gap-2 min-w-0 flex-1">
+          <WhatsAppAvatar name={name.trim() || person.name} src={person.photoURL} sizeClass="w-8 h-8 text-xs shrink-0" />
+          <input
+            type="text"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="שם המשתתף..."
+            aria-label="שם המשתתף"
+            className="flex-1 min-w-0 min-h-[38px] text-sm font-bold text-slate-900 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 focus:outline-none focus:border-brand-500 focus:bg-white"
+          />
         </div>
-        <button type="button" onClick={onCancel} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-700" aria-label="סגור">
+        <button type="button" onClick={onCancel} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-400 hover:text-slate-700 shrink-0" aria-label="סגור">
           <X size={16} />
         </button>
       </div>

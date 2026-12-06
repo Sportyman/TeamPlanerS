@@ -19,7 +19,7 @@ import { useWhatsAppGroupConfigActions } from './useWhatsAppGroupConfigActions';
 import { usePollDeleteActions } from './usePollDeleteActions';
 import { useSmartRoleLifecycle } from './useSmartRoleLifecycle';
 import { getClubCapabilities } from '../services/clubCapabilitiesService';
-import { autoAddNewPollVotersToClub } from '../services/whatsapp/pollVoterAutoAdd';
+import { autoAddNewPollVotersToClub, enrichExistingClubMembersFromPoll } from '../services/whatsapp/pollVoterAutoAdd';
 
 const autoCheckedPollByClub = new Map<string, string>();
 
@@ -85,7 +85,7 @@ export const useWhatsAppPolls = () => {
     if (relevantPolls.length === 0 || !selectedPollId) {
       autoCheckedPollByClub.delete(activeClub);
       const cleared = clearDeletedPollAttendance(activeClub, currentIds);
-      if (cleared) setBulkAttendance(cleared);
+      if (cleared) setBulkAttendance(cleared, 'סנכרון סקרים', false);
       return;
     }
     if (!summary || summary.poll.pollId !== selectedPollId || votesLoadedPollId !== selectedPollId) return;
@@ -95,7 +95,7 @@ export const useWhatsAppPolls = () => {
     const { nextIds, addedCount } = reconcileInitialPollAttendance(activeClub, summary, currentIds);
     const effectiveIds = nextIds || currentIds;
     if (nextIds) {
-      setBulkAttendance(nextIds, recentChangedVoters.size > 0 ? 'עדכון חי מסקר וואטסאפ' : 'טעינת נוכחות מהסקר');
+      setBulkAttendance(nextIds, recentChangedVoters.size > 0 ? 'עדכון חי מסקר וואטסאפ' : 'טעינת נוכחות מהסקר', false);
       if (addedCount > 0) addNotification(`סומנו אוטומטית ${summary.attendingPersonIds.length} משתתפים מהסקר`, 'INFO', { to: '/app?step=1', label: 'למסך נוכחות' }, { dedupeKey: `poll-sync:${activeClub}:${sig}` });
     }
     if ((sessions[activeClub]?.teams?.length || 0) > 0) syncLiveSessionRoster(effectiveClubPeople, effectiveIds);
@@ -120,32 +120,50 @@ export const useWhatsAppPolls = () => {
   }, [activeClub, user, clubPeople, clubMappings, setPeople]);
 
   useEffect(() => {
-    if (!activeClub || !user || !summary || summary.voters.length === 0) return;
+    if (!activeClub || !user) return;
+    if ((!summary || summary.voters.length === 0) && clubMappings.length === 0) return;
     let cancelled = false;
-    autoAddNewPollVotersToClub({
-      clubId: activeClub,
-      voters: summary.voters,
-      clubPeople,
-      usesSkippers,
-      updatedBy: user.email || user.uid,
-      attemptedKeys: attemptedAutoAddRef.current,
-    }).then((created) => {
-      if (cancelled || created.length === 0) return;
+    Promise.all([
+      summary && summary.voters.length > 0
+        ? autoAddNewPollVotersToClub({
+            clubId: activeClub,
+            voters: summary.voters,
+            clubPeople,
+            usesSkippers,
+            updatedBy: user.email || user.uid,
+            attemptedKeys: attemptedAutoAddRef.current,
+          })
+        : Promise.resolve([]),
+      enrichExistingClubMembersFromPoll({
+        clubId: activeClub,
+        voters: summary?.voters || [],
+        mappings: clubMappings,
+        clubPeople,
+        attemptedKeys: attemptedAutoAddRef.current,
+      }),
+    ]).then(([created, enriched]) => {
+      if (cancelled || (created.length === 0 && enriched.length === 0)) return;
       const latestPeople = useAppStore.getState().people;
-      const existingKeys = new Set(latestPeople.map((p) => `${p.clubId}:${p.id}`));
+      const enrichedById = new Map(enriched.map((p) => [`${p.clubId}:${p.id}`, p]));
+      const merged = latestPeople.map((p) => enrichedById.get(`${p.clubId}:${p.id}`) || p);
+      const existingKeys = new Set(merged.map((p) => `${p.clubId}:${p.id}`));
       const toAppend = created.filter((p) => !existingKeys.has(`${p.clubId}:${p.id}`));
-      if (toAppend.length > 0) setPeople([...latestPeople, ...toAppend]);
-      addNotification(
-        created.length === 1
-          ? `נוסף משתתף חדש למאגר החוג מהסקר: ${created[0].name}`
-          : `נוספו ${created.length} משתתפים חדשים למאגר החוג מהסקר`,
-        'INFO',
-        undefined,
-        { dedupeKey: `auto-add:${activeClub}:${created.map((p) => p.id).sort().join(',')}` }
-      );
+      if (enriched.length > 0 || toAppend.length > 0) {
+        setPeople([...merged, ...toAppend]);
+      }
+      if (created.length > 0) {
+        addNotification(
+          created.length === 1
+            ? `נוסף משתתף חדש למאגר החוג מהסקר: ${created[0].name}`
+            : `נוספו ${created.length} משתתפים חדשים למאגר החוג מהסקר`,
+          'INFO',
+          undefined,
+          { dedupeKey: `auto-add:${activeClub}:${created.map((p) => p.id).sort().join(',')}` }
+        );
+      }
     }).catch(() => {});
     return () => { cancelled = true; };
-  }, [activeClub, user, summary, clubPeople, usesSkippers, setPeople, addNotification]);
+  }, [activeClub, user, summary, clubMappings, clubPeople, usesSkippers, setPeople, addNotification]);
 
   const availableGroups = useMemo(() => groupCatalog.map((g) => g.name), [groupCatalog]);
   const { linkClubGroup, unlinkClubGroup, saveConfig, setPollColor } = useWhatsAppGroupConfigActions({ activeClub, userId: user?.uid, isLoading, clubConfig, groupCatalog, onNotify: addNotification });
@@ -161,13 +179,19 @@ export const useWhatsAppPolls = () => {
     onNotify: addNotification,
   });
 
-  const updateMemberRole = useCallback(async (person: Person, nextRole: Role, nextIsSkipper?: boolean, nextTags?: string[], nextPreferredBoatType?: string) => {
+  const updateMemberRole = useCallback(async (person: Person, nextRole: Role, nextIsSkipper?: boolean, nextTags?: string[], nextPreferredBoatType?: string, nextName?: string) => {
     if (!activeClub) return;
+    const cleanName = nextName?.trim();
     const basePerson = clubPeople.find((p) => p.id === person.id);
     const keepBaseRole = Boolean(activePoll && basePerson && !basePerson.isWhatsAppGroupOnly && basePerson.role !== Role.UNASSIGNED);
     const savedRole = keepBaseRole ? basePerson!.role : nextRole;
-    if (!keepBaseRole || nextIsSkipper !== undefined || nextTags !== undefined || nextPreferredBoatType !== undefined) {
-      const patched: Person = { ...(basePerson || person), isWhatsAppGroupOnly: false, ...(nextTags !== undefined ? { tags: nextTags } : {}) };
+    if (!keepBaseRole || nextIsSkipper !== undefined || nextTags !== undefined || nextPreferredBoatType !== undefined || (cleanName && cleanName !== (basePerson?.name || person.name))) {
+      const patched: Person = {
+        ...(basePerson || person),
+        isWhatsAppGroupOnly: false,
+        ...(cleanName ? { name: cleanName } : {}),
+        ...(nextTags !== undefined ? { tags: nextTags } : {}),
+      };
       const updated = await updateClubPersonRole(activeClub, patched, savedRole, nextIsSkipper, nextPreferredBoatType);
       const exists = people.some((p) => p.id === updated.id && p.clubId === activeClub);
       setPeople(exists ? people.map((p) => (p.id === updated.id && p.clubId === activeClub ? updated : p)) : [...people, updated]);
@@ -177,7 +201,7 @@ export const useWhatsAppPolls = () => {
       const nextPollMap = { ...(prevOverrides[activePoll.pollId] || {}), [person.id]: { role: nextRole, updatedAtMs: Date.now() } };
       await saveClubWhatsAppConfig({ ...clubConfig, clubId: activeClub, pollRoleOverrides: { ...prevOverrides, [activePoll.pollId]: nextPollMap } }).catch(() => {});
     }
-    addNotification(`עודכן עבור ${person.name}${keepBaseRole && nextRole !== savedRole ? ' (לסקר הנוכחי בלבד)' : ''}`, 'SUCCESS');
+    addNotification(`עודכן עבור ${cleanName || person.name}${keepBaseRole && nextRole !== savedRole ? ' (לסקר הנוכחי בלבד)' : ''}`, 'SUCCESS');
   }, [activeClub, activePoll, clubConfig, clubPeople, people, setPeople, addNotification]);
 
   const applyPollAttendance = useCallback((mode: 'REPLACE' | 'MERGE') => {
@@ -185,7 +209,7 @@ export const useWhatsAppPolls = () => {
     const currentIds = sessions[activeClub]?.presentPersonIds || [];
     const nextIds = mode === 'REPLACE' ? summary.attendingPersonIds : Array.from(new Set([...currentIds, ...summary.attendingPersonIds]));
     recordSyncedPollAttendance(activeClub, summary.poll.pollId, summary.attendingPersonIds);
-    setBulkAttendance(nextIds);
+    setBulkAttendance(nextIds, 'טעינת נוכחות מהסקר');
     if ((sessions[activeClub]?.teams?.length || 0) > 0) syncLiveSessionRoster(effectiveClubPeople, nextIds);
     addNotification(`נטענו ${summary.attendingPersonIds.length} משתתפים מאושרים מהסקר`, 'SUCCESS', { to: '/app?step=1', label: 'למסך נוכחות' });
     return summary.attendingPersonIds.length;
@@ -219,7 +243,7 @@ export const useWhatsAppPolls = () => {
     const guest: Person = await createClubGuestFromVoter({ clubId: activeClub, voterId: voter.voterId, displayName: voter.displayName, phone: voter.phone, profilePicUrl: voter.profilePicUrl, persistToClub, updatedBy: user?.email || user?.uid });
     if (!persistToClub) setPeople([...people, guest]);
     const currentIds = sessions[activeClub]?.presentPersonIds || [];
-    setBulkAttendance(Array.from(new Set([...currentIds, guest.id])));
+    setBulkAttendance(Array.from(new Set([...currentIds, guest.id])), `הוספת אורח: ${guest.name}`);
     addNotification(`נוסף כאורח לאימון: ${guest.name}`, 'SUCCESS');
     return guest;
   }, [activeClub, user, people, sessions, setPeople, setBulkAttendance, addNotification]);

@@ -2,7 +2,9 @@ import React, { useState } from 'react';
 import { UserSelector } from './UserSelector';
 import { AdminTable } from './AdminTable';
 import { RoleAssignmentModal, RoleAssignmentPayload } from './RoleAssignmentModal';
+import { CleanResetPanel } from './CleanResetPanel';
 import { useAdminActions } from '../../hooks/admin/useAdminActions';
+import { usePermissions } from '../../hooks/usePermissions';
 import { addLog } from '../../services/syncService';
 import { Sparkles, ShieldCheck, AlertCircle } from 'lucide-react';
 import { AccessLevel } from '../../types';
@@ -11,6 +13,7 @@ import { confirmAction } from '../../store/useConfirmStore';
 export const AdminDashboardShell: React.FC = () => {
   const [selectedUser, setSelectedUser] = useState<{ uid?: string; email: string; name?: string } | null>(null);
   const { assignHierarchicalGrant, revokeGrantAction, updateClubLevel, demoteSuper, isProcessing, error, setError } = useAdminActions();
+  const { isSuperAdmin, isOwner } = usePermissions();
 
   const handlePromotion = async (data: RoleAssignmentPayload) => {
     if (!selectedUser) return;
@@ -100,6 +103,8 @@ export const AdminDashboardShell: React.FC = () => {
           onRevokeGrant={handleRevokeGrant}
         />
       </div>
+
+      {(isSuperAdmin || isOwner) && <CleanResetPanel />}
 
       {selectedUser && (
         <RoleAssignmentModal

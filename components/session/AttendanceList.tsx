@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Person, Role } from '../../types';
-import { ArrowLeft, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowLeft, CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
 import { PersonEditorModal } from '../dashboard/PersonEditorModal';
 import { useAppStore } from '../../store';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -16,7 +16,12 @@ import { AttendanceToolbar, SortType } from './AttendanceToolbar';
 import { ParticipantContactSheet } from './ParticipantContactSheet';
 import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 import { getDefaultBoatDefs } from '../../services/clubEquipmentService';
-import { resolveCategoryOrder } from '../../services/session/attendanceGrouping';
+import {
+  CATEGORY_BUCKET_META,
+  computeNotInWhatsAppSet,
+  getOrderedCategoryBuckets,
+  resolveCategoryOrder,
+} from '../../services/session/attendanceGrouping';
 
 type WhatsAppHookState = ReturnType<typeof useWhatsAppPolls>;
 
@@ -32,10 +37,11 @@ interface AttendanceListProps {
 export const AttendanceList: React.FC<AttendanceListProps> = ({
   people, presentIds, whatsappState, onToggle, onBulkSelect, onNext,
 }) => {
-  const { user, clubs, clubSettings, activeClub, attendanceHistories, undoAttendance, addNotification } = useAppStore();
+  const { user, clubs, clubSettings, activeClub, attendanceHistories, attendanceRedoHistories, undoAttendance, redoAttendance, addNotification } = useAppStore();
   const { canViewPhones, canViewMedical } = usePermissions();
   const [sortBy, setSortBy] = useState<SortType>('ATTENDANCE');
   const [search, setSearch] = useState('');
+  const [showDeclining, setShowDeclining] = useState(false);
   const [showUnchecked, setShowUnchecked] = useState(false);
   const [isAddingQuickly, setIsAddingQuickly] = useState(false);
   const [inspectPerson, setInspectPerson] = useState<Person | null>(null);
@@ -75,19 +81,50 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
     return sortAttendancePeople(copy);
   };
 
-  const { checkedPeople, uncheckedPeople } = useMemo(() => {
+  const { checkedPeople, decliningPeople, uncheckedPeople } = useMemo(() => {
     const q = search.trim().toLowerCase();
     const filtered = q ? displayPeople.filter((p) => p.name.toLowerCase().includes(q) || (p.phone || '').includes(q)) : displayPeople;
     const presentSet = new Set(presentIds);
-    return { checkedPeople: sortList(filtered.filter((p) => presentSet.has(p.id))), uncheckedPeople: sortList(filtered.filter((p) => !presentSet.has(p.id))) };
-  }, [displayPeople, search, presentIds, sortBy]);
+    const checked: Person[] = [];
+    const declining: Person[] = [];
+    const unchecked: Person[] = [];
+
+    filtered.forEach((p) => {
+      if (presentSet.has(p.id)) {
+        checked.push(p);
+      } else if (summary?.personStatusMap[p.id]?.intent === 'DECLINING') {
+        declining.push(p);
+      } else {
+        unchecked.push(p);
+      }
+    });
+
+    return {
+      checkedPeople: sortList(checked),
+      decliningPeople: sortList(declining),
+      uncheckedPeople: sortList(unchecked),
+    };
+  }, [displayPeople, search, presentIds, sortBy, summary]);
 
   const categoryOrder = useMemo(
     () => resolveCategoryOrder(activePoll, clubConfig.keywordRules),
     [activePoll, clubConfig.keywordRules]
   );
 
-  const isUncheckedVisible = showUnchecked || checkedPeople.length === 0 || search.trim().length > 0;
+  const firstCheckedBucket = useMemo(() => {
+    const buckets = getOrderedCategoryBuckets(checkedPeople, categoryOrder);
+    return buckets[0] || null;
+  }, [checkedPeople, categoryOrder]);
+
+  const notInWhatsAppIds = useMemo(
+    () => computeNotInWhatsAppSet(displayPeople, mappings, activeClub, clubConfig.linkedGroups.length > 0, summary),
+    [displayPeople, mappings, activeClub, clubConfig.linkedGroups.length, summary]
+  );
+
+  const isSearching = search.trim().length > 0;
+  const isDecliningVisible = showDeclining || isSearching;
+  const isUncheckedVisible = showUnchecked || isSearching;
+
   const stats = {
     vols: displayPeople.filter((p) => presentIds.includes(p.id) && (p.role === Role.VOLUNTEER || p.role === Role.INSTRUCTOR)).length,
     mems: displayPeople.filter((p) => presentIds.includes(p.id) && p.role === Role.MEMBER).length,
@@ -99,19 +136,28 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
   const capabilities = getClubCapabilities(activeClubObj, boatDefs);
   const showAttendanceCount = Boolean(activeClubObj && 'showAttendanceCount' in activeClubObj ? activeClubObj.showAttendanceCount : false);
   const clubHist = activeClub ? (attendanceHistories[activeClub] || []) : [];
+  const clubRedoHist = activeClub ? (attendanceRedoHistories?.[activeClub] || []) : [];
   const lastUndoLabel = clubHist.length > 0 ? clubHist[clubHist.length - 1].label : undefined;
+  const lastRedoLabel = clubRedoHist.length > 0 ? clubRedoHist[clubRedoHist.length - 1].label : undefined;
 
   const handleUndo = () => {
     const label = undoAttendance();
     if (label) addNotification(`בוטלה פעולה אחרונה: ${label}`, 'INFO');
   };
 
+  const handleRedo = () => {
+    const label = redoAttendance();
+    if (label) addNotification(`שוחזרה פעולה: ${label}`, 'INFO');
+  };
+
   const handleQuickSaveNew = async (p: Person) => {
     if (activeClub) { await addPersonToClubCloud(activeClub, p); setIsAddingQuickly(false); }
   };
 
+  const firstMeta = firstCheckedBucket ? CATEGORY_BUCKET_META[firstCheckedBucket.key] : null;
+
   return (
-    <div className="surface-3d p-4 sm:p-6 rounded-3xl space-y-5">
+    <div className="surface-3d p-3 sm:p-5 rounded-3xl space-y-4">
       <SessionPollBar
         activeClub={activeClub || ''} polls={polls} activePoll={activePoll} summary={summary} people={displayPeople}
         presentIds={presentIds} linkedGroups={clubConfig.linkedGroups} availableGroups={availableGroups}
@@ -125,42 +171,67 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
 
       <AttendanceToolbar
         stats={stats} presentCount={presentIds.length} totalCount={displayPeople.length}
-        sortBy={sortBy} search={search} canUndo={clubHist.length > 0} undoLabel={lastUndoLabel} showSkipper={capabilities.usesSkippers}
+        sortBy={sortBy} search={search} canUndo={clubHist.length > 0} undoLabel={lastUndoLabel}
+        canRedo={clubRedoHist.length > 0} redoLabel={lastRedoLabel} showSkipper={capabilities.usesSkippers}
         onSortChange={setSortBy} onSearchChange={setSearch} onAddQuick={() => setIsAddingQuickly(true)}
         onSelectAll={() => onBulkSelect(displayPeople.map((p) => p.id), 'בחירת כל המשתתפים')}
-        onClearAll={() => onBulkSelect([], 'ניקוי כל הבחירות')} onUndo={handleUndo}
+        onClearAll={() => onBulkSelect([], 'ניקוי כל הבחירות')} onUndo={handleUndo} onRedo={handleRedo}
       />
 
-      {checkedPeople.length > 0 && (
-        <div className={`space-y-3 rounded-2xl p-2.5 sm:p-3 transition-colors duration-500 ${sectionFlash ? 'bg-sky-100 border border-sky-300' : 'border border-transparent'}`}>
+      {checkedPeople.length > 0 ? (
+        <div className={`space-y-2 rounded-2xl p-2 sm:p-3 transition-colors duration-500 ${sectionFlash ? 'bg-sky-100 border border-sky-300' : 'border border-transparent'}`}>
           <div className="flex items-center justify-between gap-2 text-xs font-bold text-slate-500 tabular-nums">
-            <span>מסומנים להיום ({checkedPeople.length})</span>
-            {sectionFlash && <span className="text-sky-700 font-extrabold">עודכן אוטומטית מהסקר</span>}
+            <div className="flex items-center gap-2">
+              <span>מסומנים להיום ({checkedPeople.length})</span>
+              {sectionFlash && <span className="text-sky-700 font-extrabold">עודכן אוטומטית מהסקר</span>}
+            </div>
+            {firstCheckedBucket && firstMeta && (
+              <div className="flex items-center gap-1.5 text-slate-700 font-extrabold">
+                <span className={`w-2 h-2 rounded-full shrink-0 ${firstMeta.dotClass}`} aria-hidden="true" />
+                <span>{firstMeta.title} ({firstCheckedBucket.items.length})</span>
+              </div>
+            )}
           </div>
           <AttendanceCategorySection
             people={checkedPeople} isPresent categoryOrder={categoryOrder} flashIds={flashIds}
+            notInWhatsAppIds={notInWhatsAppIds} hideFirstHeader
             summary={summary} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
             tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
             onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
           />
         </div>
+      ) : (
+        <div className="rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-4 text-center space-y-1">
+          <div className="inline-flex items-center justify-center gap-2 text-sm font-extrabold text-slate-700">
+            <CalendarClock size={16} className="text-slate-400 shrink-0" />
+            <span>
+              {!activePoll
+                ? 'אין כרגע סקר עדכני לפעילות הקרובה'
+                : 'עדיין לא נרשמו מגיעים לפעילות הקרובה'}
+            </span>
+          </div>
+          <p className="text-xs text-slate-500">
+            {!activePoll
+              ? 'הרשימה תיפתח אוטומטית כשייפתח סקר ומשתתפים יאשרו הגעה, או שניתן לפתוח אותה לסימון ידני.'
+              : 'ברגע שמשתתף יסמן הגעה בסקר, הרשימה תיפתח כאן אוטומטית.'}
+          </p>
+        </div>
       )}
 
-      {uncheckedPeople.length > 0 && (
-        <div className="space-y-3">
-          {checkedPeople.length > 0 && (
-            <button type="button" onClick={() => setShowUnchecked((v) => !v)} className="w-full min-h-[44px] flex items-center gap-3 py-1 text-xs font-bold text-slate-500 hover:text-slate-800 group">
-              <div className="h-px bg-sky-100 flex-1 group-hover:bg-sky-200" />
-              <span className="flex items-center gap-1 whitespace-nowrap tabular-nums">
-                {isUncheckedVisible ? `הסתר משתתפים שלא אישרו הגעה (${uncheckedPeople.length})` : `משתתפים שלא אישרו הגעה (${uncheckedPeople.length})`}
-                {isUncheckedVisible ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </span>
-              <div className="h-px bg-sky-100 flex-1 group-hover:bg-sky-200" />
-            </button>
-          )}
-          {isUncheckedVisible && (
+      {decliningPeople.length > 0 && (
+        <div className="space-y-2">
+          <button type="button" onClick={() => setShowDeclining((v) => !v)} className="w-full min-h-[40px] flex items-center gap-3 py-0.5 text-xs font-bold text-red-700 hover:text-red-900 group">
+            <div className="h-px bg-red-100 flex-1 group-hover:bg-red-200" />
+            <span className="flex items-center gap-1 whitespace-nowrap tabular-nums">
+              {isDecliningVisible ? `הסתר לא מגיעים (${decliningPeople.length})` : `לא מגיעים (${decliningPeople.length})`}
+              {isDecliningVisible ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </span>
+            <div className="h-px bg-red-100 flex-1 group-hover:bg-red-200" />
+          </button>
+          {isDecliningVisible && (
             <AttendanceCategorySection
-              people={uncheckedPeople} isPresent={false} categoryOrder={categoryOrder} flashIds={flashIds}
+              people={decliningPeople} isPresent={false} categoryOrder={categoryOrder} flashIds={flashIds}
+              notInWhatsAppIds={notInWhatsAppIds}
               summary={summary} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
               tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
               onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
@@ -169,11 +240,35 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
         </div>
       )}
 
-      <div className="pt-2 flex justify-end">
+      {uncheckedPeople.length > 0 && (
+        <div className="space-y-2">
+          <button type="button" onClick={() => setShowUnchecked((v) => !v)} className="w-full min-h-[40px] flex items-center gap-3 py-0.5 text-xs font-bold text-slate-500 hover:text-slate-800 group">
+            <div className="h-px bg-sky-100 flex-1 group-hover:bg-sky-200" />
+            <span className="flex items-center gap-1 whitespace-nowrap tabular-nums">
+              {checkedPeople.length === 0
+                ? (isUncheckedVisible ? `הסתר משתתפי החוג (${uncheckedPeople.length})` : `הצג משתתפי החוג לסימון ידני (${uncheckedPeople.length})`)
+                : (isUncheckedVisible ? `הסתר משתתפים שלא אישרו הגעה (${uncheckedPeople.length})` : `משתתפים שלא אישרו הגעה (${uncheckedPeople.length})`)}
+              {isUncheckedVisible ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+            </span>
+            <div className="h-px bg-sky-100 flex-1 group-hover:bg-sky-200" />
+          </button>
+          {isUncheckedVisible && (
+            <AttendanceCategorySection
+              people={uncheckedPeople} isPresent={false} categoryOrder={categoryOrder} flashIds={flashIds}
+              notInWhatsAppIds={notInWhatsAppIds}
+              summary={summary} showSkipper={capabilities.usesSkippers} showAttendanceCount={showAttendanceCount}
+              tagsPlaceholder={capabilities.tagsPlaceholder} canViewPhones={canViewPhones} canViewMedical={canViewMedical}
+              onInspectContact={setInspectPerson} onToggle={onToggle} onQuickSave={updateMemberRole}
+            />
+          )}
+        </div>
+      )}
+
+      <div className="pt-1 flex justify-end">
         <button
           onClick={onNext}
           disabled={presentIds.length === 0}
-          className="w-full md:w-auto min-h-[50px] btn-3d-primary disabled:opacity-50 text-white px-8 py-3 rounded-2xl font-extrabold text-base sm:text-lg flex items-center justify-center gap-2.5 whitespace-nowrap"
+          className="w-full md:w-auto min-h-[48px] btn-3d-primary disabled:opacity-50 text-white px-8 py-2.5 rounded-2xl font-extrabold text-base flex items-center justify-center gap-2.5 whitespace-nowrap"
         >
           <span>הבא: ציוד ושיבוץ</span>
           <ArrowLeft size={20} />

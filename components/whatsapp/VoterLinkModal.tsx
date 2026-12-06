@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Person, getRoleLabel } from '../../types';
 import { ResolvedVoter } from '../../types/whatsapp';
 import { WhatsAppAvatar } from './WhatsAppAvatar';
@@ -23,6 +23,12 @@ export const VoterLinkModal: React.FC<VoterLinkModalProps> = ({
   const [selectedByVoter, setSelectedByVoter] = useState<Record<string, string>>({});
   const [persistGuest, setPersistGuest] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
 
   const unmappedVoters = useMemo(
     () => voters.filter((v) => v.matchSource === 'UNMAPPED'),
@@ -58,8 +64,8 @@ export const VoterLinkModal: React.FC<VoterLinkModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden">
+    <div className="fixed inset-0 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 z-50" onClick={onClose}>
+      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl max-h-[88vh] flex flex-col overflow-hidden" onClick={(e) => e.stopPropagation()}>
         <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
           <div>
             <h3 className="text-lg font-bold text-slate-900">זיהוי מצביעים מוואטסאפ ({unmappedVoters.length})</h3>
@@ -117,13 +123,13 @@ export const VoterLinkModal: React.FC<VoterLinkModalProps> = ({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0 flex-wrap">
+                  <div className="flex items-center gap-2 shrink-0 flex-wrap w-full sm:w-auto">
                     <select
                       value={selectedId}
                       onChange={(e) =>
                         setSelectedByVoter((prev) => ({ ...prev, [voter.voterId]: e.target.value }))
                       }
-                      className="text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white text-slate-800 max-w-[180px]"
+                      className="text-xs border border-slate-200 rounded-lg px-2.5 py-2 bg-white text-slate-800 max-w-[180px] min-w-0 flex-1 sm:flex-initial"
                     >
                       <option value="">בחר חבר חוג...</option>
                       {filteredPeople.map((p) => (

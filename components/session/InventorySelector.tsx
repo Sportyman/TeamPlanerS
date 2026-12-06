@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { BoatDefinition, BoatInventory, Person, Role, getRoleLabel } from '../../types';
 import { calculateSessionBoatRecommendation } from '../../services/boatAllocationLogic';
 import { Settings, Anchor, Wind, ShipWheel, ArrowLeft, Sparkles, AlertTriangle, Users, ChevronDown, ChevronUp, X } from 'lucide-react';
@@ -26,7 +26,15 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
 }) => {
   const navigate = useNavigate();
   const [showParticipants, setShowParticipants] = useState(false);
+  const sectionRef = useRef<HTMLDivElement>(null);
   const { usesSkippers } = getClubCapabilities({ id: '', label: clubLabel }, boatDefinitions);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    el.focus({ preventScroll: true });
+  }, []);
 
   const totalBoats = Object.values(localInventory).reduce<number>((a, b) => a + (Number(b) || 0), 0);
   const totalSeats = boatDefinitions.reduce((sum, def) => sum + (Number(localInventory[def.id]) || 0) * def.capacity, 0);
@@ -34,42 +42,42 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
   const absentPeople = useMemo(() => allClubPeople.filter((p) => !presentPeople.some((pr) => pr.id === p.id)), [allClubPeople, presentPeople]);
 
   return (
-    <div className="surface-3d p-5 sm:p-6 rounded-3xl max-w-2xl mx-auto space-y-5">
-      <div className="flex justify-between items-start border-b border-sky-100 pb-4">
-        <div>
-          <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">ציוד זמין היום</h2>
-          <div className="mt-1 flex items-center gap-2 text-sm text-slate-500 font-medium tabular-nums flex-wrap">
-            כלי שיט: <span className="text-brand-700 font-bold">{totalBoats}</span>
+    <div ref={sectionRef} tabIndex={-1} className="surface-3d p-4 sm:p-6 rounded-3xl max-w-2xl mx-auto space-y-5 outline-none scroll-mt-4">
+      <div className="flex justify-between items-start gap-2 border-b border-sky-100 pb-4">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">ציוד זמין היום</h2>
+          <div className="mt-1 flex items-center gap-x-1.5 sm:gap-x-2 text-xs sm:text-sm text-slate-600 font-medium tabular-nums flex-nowrap whitespace-nowrap">
+            <span className="whitespace-nowrap">כלי שיט: <strong className="text-brand-700 font-bold">{totalBoats}</strong></span>
             <span aria-hidden="true">·</span>
-            מקומות: <span className="font-bold text-slate-700">{totalSeats}</span>
+            <span className="whitespace-nowrap">מקומות: <strong className="font-bold text-slate-800">{totalSeats}</strong></span>
             <span aria-hidden="true">·</span>
-            נוכחים: <span className="font-bold text-slate-700">{presentPeople.length}</span>
+            <span className="whitespace-nowrap">נוכחים: <strong className="font-bold text-slate-800">{presentPeople.length}</strong></span>
           </div>
         </div>
-        <button onClick={() => navigate('/app/manage?view=INVENTORY')} className="min-h-[40px] text-xs font-bold text-brand-700 tile-3d px-3 rounded-xl flex items-center gap-1.5">
+        <button onClick={() => navigate('/app/manage?view=INVENTORY')} className="min-h-[38px] text-xs font-bold text-brand-700 tile-3d px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <Settings size={14} /> הגדר ציוד
         </button>
       </div>
 
       {presentPeople.length > 0 && boatDefinitions.length > 0 && (
-        <div className="border border-sky-200 bg-sky-50/60 rounded-2xl p-4 space-y-2.5">
-          <div className="flex items-center justify-between gap-3 flex-wrap">
-            <div className="flex items-center gap-2 text-xs font-bold text-brand-900">
+        <div className="border border-sky-200 bg-sky-50/60 rounded-2xl p-3.5 sm:p-4 space-y-2.5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 text-xs font-bold text-brand-900 min-w-0">
               <Sparkles size={15} className="text-brand-600 shrink-0" />
               <span>{hasManualEdit ? 'המלצת מערכת (הציוד שונה ידנית)' : 'ברירת מחדל מומלצת למשתתפי היום'}</span>
             </div>
-            <div className="flex items-center gap-2">
-              <button type="button" onClick={() => setShowParticipants((v) => !v)} className="min-h-[38px] px-3 rounded-xl tile-3d text-slate-700 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
+            <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0">
+              <button type="button" onClick={() => setShowParticipants((v) => !v)} className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl tile-3d text-slate-700 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
                 <Users size={13} /> <span>משתתפים היום ({presentPeople.length})</span> {showParticipants ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
-              <button type="button" onClick={() => onApplyRecommendedInventory(recommendation.recommendedInventory)} className="min-h-[38px] px-3 rounded-xl btn-3d-primary text-white text-xs font-bold whitespace-nowrap">
+              <button type="button" onClick={() => onApplyRecommendedInventory(recommendation.recommendedInventory)} className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl btn-3d-primary text-white text-xs font-bold whitespace-nowrap">
                 חשב מחדש לפי ההמלצה
               </button>
             </div>
           </div>
           <p className="text-xs text-slate-700 tabular-nums">{recommendation.summaryText}</p>
           {recommendation.warnings.map((w, idx) => (
-            <div key={idx} className="flex items-center gap-1.5 text-xs text-amber-800 font-semibold"><AlertTriangle size={13} className="shrink-0" /><span>{w}</span></div>
+            <div key={idx} className="flex items-start gap-1.5 text-xs text-amber-800 font-semibold"><AlertTriangle size={13} className="shrink-0 mt-0.5" /><span>{w}</span></div>
           ))}
         </div>
       )}
