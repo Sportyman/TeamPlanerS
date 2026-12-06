@@ -128,6 +128,8 @@ export const SessionManager: React.FC = () => {
         )}
       </div>
 
+      {step !== 3 && <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />}
+
       <div className="print:hidden">
         <StepIndicator currentStep={step} onStepClick={handleStepChange} isStep2Disabled={currentSession.presentPersonIds.length === 0} isStep3Disabled={currentSession.teams.length === 0} />
       </div>
@@ -145,12 +147,7 @@ export const SessionManager: React.FC = () => {
         </div>
       )}
 
-      {step !== 3 && (
-        <>
-          <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />
-          {showClubWeather ? <SeaForecastBanner club={currentClubObj} isAdmin={isStaff} compact /> : <MarinaWeatherCard variant="compact" />}
-        </>
-      )}
+      {step !== 3 && (showClubWeather ? <SeaForecastBanner club={currentClubObj} isAdmin={isStaff} compact /> : <MarinaWeatherCard variant="compact" />)}
 
       {step === 1 && (
         <AttendanceList people={clubPeople} presentIds={currentSession.presentPersonIds} whatsappState={whatsappState} onToggle={toggleAttendance} onBulkSelect={setBulkAttendance} onNext={handleAdvanceToEquipment} />

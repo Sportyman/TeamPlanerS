@@ -26,13 +26,14 @@ const autoCheckedPollByClub = new Map<string, string>();
 export const useWhatsAppPolls = () => {
   const [searchParams] = useSearchParams();
   const { user, activeClub, clubs, clubSettings, people, sessions, setBulkAttendance, syncLiveSessionRoster, setPeople, addNotification } = useAppStore();
-  const usesSkippers = useMemo(() => getClubCapabilities(clubs.find((c) => c.id === activeClub) || (activeClub ? { id: activeClub, label: '' } : null), activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined).usesSkippers, [clubs, clubSettings, activeClub]);
+  const activeClubObj = useMemo(() => (activeClub ? clubs.find((c) => c.id === activeClub) || null : null), [clubs, activeClub]);
+  const usesSkippers = useMemo(() => getClubCapabilities(activeClubObj || (activeClub ? { id: activeClub, label: '' } : null), activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined).usesSkippers, [activeClubObj, clubSettings, activeClub]);
   const clubPeople = useMemo(() => people.filter((p) => p.clubId === activeClub), [people, activeClub]);
   const {
     polls, relevantPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig, selectedPollId,
     setSelectedPollId, voteAlerts: rawVoteAlerts, setVoteAlerts, recentChangedVoters, isLoading, error,
     groupCatalog, effectiveLinkedGroupIds, linkedGroupItems, retry, setResolvedVotersRef,
-  } = useWhatsAppSubscriptions({ userId: user?.uid, activeClub, people: clubPeople, preferredPollId: searchParams.get('pollId'), onNotify: addNotification });
+  } = useWhatsAppSubscriptions({ userId: user?.uid, activeClub, club: activeClubObj, people: clubPeople, preferredPollId: searchParams.get('pollId'), onNotify: addNotification });
 
   const attemptedAutoLinkRef = useRef<Set<string>>(new Set());
   const attemptedAutoAddRef = useRef<Set<string>>(new Set());

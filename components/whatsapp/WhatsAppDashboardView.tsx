@@ -49,7 +49,7 @@ export const WhatsAppDashboardView: React.FC = () => {
   const storedDefs = activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined;
   const boatDefs = storedDefs?.length ? storedDefs : activeClub ? getDefaultBoatDefs(activeClub, clubName) : [];
   const { usesSkippers } = getClubCapabilities(currentClubObj || (activeClub ? { id: activeClub, label: '' } : null), boatDefs);
-  const pollTargetDate = extractPollTargetDate(activePoll?.question, activePoll?.createdAtMs);
+  const pollTargetDate = activePoll?.targetIsoDate || extractPollTargetDate(activePoll?.question, activePoll?.createdAtMs);
 
   const handleRefresh = () => { forceFullSync(user?.uid, activeClub); retry(); };
 

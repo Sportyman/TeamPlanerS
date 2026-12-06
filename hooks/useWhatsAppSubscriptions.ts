@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { ClubID, Person } from '../types';
+import { Club, ClubID, Person } from '../types';
 import { ClubWhatsAppConfig, PollEvent, PollVote, WhatsAppMemberMapping } from '../types/whatsapp';
 import { NotificationAction } from '../store/slices/createNotificationSlice';
 import { DEFAULT_KEYWORD_RULES } from '../config/whatsappDefaults';
 import { getPollColorToken } from '../services/whatsapp/pollFormatting';
 import { buildWhatsAppGroupCatalog, doesPollMatchConfig, getEffectiveLinkedIds, resolveLinkedGroupItems } from '../services/whatsapp/groupCatalog';
+import { resolvePollActivityWindow } from '../services/whatsapp/pollScheduleWindow';
 import {
   fetchRecentPollVotesForClub, subscribeToClubWhatsAppConfig,
   subscribeToPollsEvents, subscribeToWhatsAppMembers,
@@ -15,12 +16,13 @@ import { addLog } from '../services/syncService';
 interface UseWhatsAppSubscriptionsParams {
   userId?: string;
   activeClub: ClubID | null;
+  club?: Club | null;
   people: Person[];
   preferredPollId?: string | null;
   onNotify: (msg: string, type?: 'INFO' | 'SUCCESS' | 'WARN', action?: NotificationAction) => void;
 }
 
-export const useWhatsAppSubscriptions = ({ userId, activeClub, people, preferredPollId, onNotify }: UseWhatsAppSubscriptionsParams) => {
+export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, preferredPollId, onNotify }: UseWhatsAppSubscriptionsParams) => {
   const [polls, setPolls] = useState<PollEvent[]>([]);
   const [historicalVotes, setHistoricalVotes] = useState<PollVote[]>([]);
   const [mappings, setMappings] = useState<WhatsAppMemberMapping[]>([]);
@@ -31,6 +33,7 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, people, preferred
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState<number>(0);
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const knownRelevantIdsRef = useRef<Set<string> | null>(null);
   const handleVoteError = useCallback((msg: string) => setError(msg), []);
@@ -42,7 +45,19 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, people, preferred
   }, [activeClub]);
 
   useEffect(() => {
-    const handleSyncRefresh = () => setRetryKey((k) => k + 1);
+    const refreshClock = () => {
+      if (document.visibilityState === 'visible') setNowMs(Date.now());
+    };
+    const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
+    document.addEventListener('visibilitychange', refreshClock);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', refreshClock);
+    };
+  }, []);
+
+  useEffect(() => {
+    const handleSyncRefresh = () => { setNowMs(Date.now()); setRetryKey((k) => k + 1); };
     window.addEventListener('teamplaner:sync-refresh', handleSyncRefresh);
     return () => window.removeEventListener('teamplaner:sync-refresh', handleSyncRefresh);
   }, []);
@@ -96,12 +111,22 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, people, preferred
     if (!clubConfig.linkedGroups.length && !effectiveLinkedGroupIds.length) return [];
     return visiblePolls
       .filter((p) => doesPollMatchConfig(p, clubConfig, effectiveLinkedGroupIds, groupCatalog))
-      .map((p) => {
+      .reduce<PollEvent[]>((acc, p) => {
+        const win = resolvePollActivityWindow(p, club, nowMs);
+        if (win.isExpired) return acc;
         const latestName = (p.groupId ? groupNameById.get(p.groupId) : undefined) || latestNameByAlias.get(p.group.trim().toLowerCase());
         const colorToken = pollColors?.[p.pollId] ? getPollColorToken(p.pollId, pollColors[p.pollId]) : p.colorToken;
-        return { ...p, group: latestName || p.group, colorToken };
-      });
-  }, [visiblePolls, clubConfig, effectiveLinkedGroupIds, groupCatalog, groupNameById, latestNameByAlias, pollColors]);
+        acc.push({
+          ...p,
+          group: latestName || p.group,
+          colorToken,
+          displayDate: win.displayDate,
+          displayTime: win.displayTime,
+          targetIsoDate: win.targetIsoDate,
+        });
+        return acc;
+      }, []);
+  }, [visiblePolls, clubConfig, effectiveLinkedGroupIds, groupCatalog, groupNameById, latestNameByAlias, pollColors, club, nowMs]);
 
   const unmatchedPolls = useMemo(() => {
     const matchedIds = new Set(relevantPolls.map((p) => p.pollId));
