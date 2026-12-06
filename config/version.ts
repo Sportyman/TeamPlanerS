@@ -1,3 +1,3 @@
-export const APP_VERSION = '6.3.65';
+export const APP_VERSION = '6.3.66';
 export const LAST_COMMIT_MESSAGE =
-  'feat(session,polls): place upcoming session banner above step tabs and resolve poll date and expiration from target club activity schedule';
+  'style(polls): hide poll time, allow full group names in dropdown, move poll action buttons and icon refresh below selector, compact summary row, and move mapping link to page footer';

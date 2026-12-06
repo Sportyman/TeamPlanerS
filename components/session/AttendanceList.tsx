@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { Person, Role } from '../../types';
-import { ArrowLeft, CalendarClock, ChevronDown, ChevronUp } from 'lucide-react';
+import { ArrowLeft, CalendarClock, ChevronDown, ChevronUp, MessageSquare } from 'lucide-react';
 import { PersonEditorModal } from '../dashboard/PersonEditorModal';
 import { useAppStore } from '../../store';
 import { usePermissions } from '../../hooks/usePermissions';
@@ -285,6 +286,13 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
           compact
         />
       )}
+
+      <div className="pt-2 border-t border-slate-100 flex items-center justify-center gap-1.5 text-xs font-semibold text-slate-500">
+        <MessageSquare size={13} className="text-emerald-600 shrink-0" />
+        <span>סנכרון סקר וואטסאפ</span>
+        <span aria-hidden="true">·</span>
+        <Link to="/app/whatsapp" className="text-brand-600 hover:underline">מסך ניהול ומיפוי</Link>
+      </div>
 
       <ParticipantContactSheet person={inspectPerson} canViewPhones={canViewPhones} canViewMedical={canViewMedical} onClose={() => setInspectPerson(null)} />
       {isAddingQuickly && <PersonEditorModal allPeople={displayPeople} boatDefinitions={boatDefs} onClose={() => setIsAddingQuickly(false)} onSave={handleQuickSaveNew} />}

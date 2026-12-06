@@ -65,7 +65,7 @@ export const PollDropdownList: React.FC<PollDropdownListProps> = ({
 }) => (
   <div
     role="listbox"
-    className="absolute right-0 top-full mt-1.5 w-full sm:max-w-lg max-w-[calc(100vw-2rem)] max-h-80 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 divide-y divide-slate-100"
+    className="absolute right-0 top-full mt-1.5 w-full max-h-80 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-xl z-40 divide-y divide-slate-100"
   >
     {polls.map((poll) => {
       const isSelected = poll.pollId === activePollId;
@@ -74,21 +74,15 @@ export const PollDropdownList: React.FC<PollDropdownListProps> = ({
           <button
             type="button"
             onClick={() => onSelect(poll.pollId)}
-            className="flex-1 p-3 text-right flex items-start gap-3 min-w-0 overflow-hidden"
+            className="flex-1 p-3 text-right flex items-start gap-3 min-w-0"
           >
             <span className={`w-2.5 h-2.5 rounded-full mt-1.5 shrink-0 ${poll.colorToken.dotClass}`} />
-            <div className="min-w-0 flex-1 overflow-hidden">
-              <div className="text-sm font-bold text-slate-900 truncate">{poll.question}</div>
-              <div className="text-xs text-slate-500 flex items-center gap-1.5 mt-0.5 tabular-nums min-w-0 overflow-hidden">
-                <span className="shrink-0">{poll.displayDate}</span>
-                {poll.displayTime && (
-                  <>
-                    <span aria-hidden="true" className="shrink-0">·</span>
-                    <span className="shrink-0">{poll.displayTime}</span>
-                  </>
-                )}
+            <div className="min-w-0 flex-1">
+              <div className="text-sm font-bold text-slate-900 leading-snug break-words">{poll.question}</div>
+              <div className="text-xs text-slate-500 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 mt-1 tabular-nums">
+                <span className="shrink-0 whitespace-nowrap">{poll.displayDate}</span>
                 <span aria-hidden="true" className="shrink-0">·</span>
-                <span className="truncate min-w-0">{poll.group}</span>
+                <span className="break-words whitespace-normal font-medium text-slate-600">{poll.group}</span>
               </div>
             </div>
           </button>

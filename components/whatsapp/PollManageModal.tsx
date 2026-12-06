@@ -117,7 +117,6 @@ export const PollManageModal: React.FC<PollManageModalProps> = ({ manage, onClos
                     <div className="text-sm font-bold text-slate-900 truncate">{poll.question}</div>
                     <div className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums flex-wrap">
                       <span>{poll.displayDate}</span>
-                      {poll.displayTime && (<><span aria-hidden="true">·</span><span>{poll.displayTime}</span></>)}
                       <span aria-hidden="true">·</span><span className="truncate">{poll.group}</span>
                       {isUnmatched && <span className="text-amber-700 font-semibold">· קבוצה לא משויכת</span>}
                     </div>

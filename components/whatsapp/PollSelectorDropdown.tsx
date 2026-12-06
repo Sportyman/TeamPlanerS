@@ -82,12 +82,6 @@ export const PollSelectorDropdown: React.FC<PollSelectorDropdownProps> = ({
             <div className={`text-sm font-bold truncate ${activePoll.colorToken.textClass}`}>{activePoll.question}</div>
             <div className="text-xs text-slate-600 flex items-center gap-1.5 tabular-nums min-w-0 overflow-hidden">
               <span className="shrink-0 whitespace-nowrap">{activePoll.displayDate}</span>
-              {activePoll.displayTime && (
-                <>
-                  <span aria-hidden="true" className="shrink-0">·</span>
-                  <span className="shrink-0 whitespace-nowrap">{activePoll.displayTime}</span>
-                </>
-              )}
               <span aria-hidden="true" className="shrink-0">·</span>
               <span className="truncate min-w-0">{activePoll.group}</span>
               {polls.length > 1 && (
