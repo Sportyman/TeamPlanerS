@@ -22,3 +22,10 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Local secrets & temporary chat uploads
+.env
+.env.*
+!.env.example
+*serviceAccount*.json
+public/assets/aistudio/

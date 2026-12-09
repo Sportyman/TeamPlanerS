@@ -1,5 +1,5 @@
 import { db } from '../../firebase';
-import { collection, doc, getDocs, onSnapshot, query, Unsubscribe, where } from 'firebase/firestore';
+import { collection, doc, getDocs, getDocsFromServer, onSnapshot, query, Unsubscribe, where } from 'firebase/firestore';
 import { ClubID } from '../../types';
 import { ClubWhatsAppConfig, PollVote, WhatsAppMemberMapping } from '../../types/whatsapp';
 import { DEFAULT_KEYWORD_RULES } from '../../config/whatsappDefaults';
@@ -8,7 +8,7 @@ import { handleFirestoreError, OperationType } from './firestoreError';
 import { addLog } from '../syncService';
 import { extractGroupTags, extractWhatsAppContactFields } from './firestorePayloadHelpers';
 
-export { subscribeToPollsEvents } from './pollEventsSubscription';
+export { subscribeToPollsEvents, fetchPollsEventsFromServer } from './pollEventsSubscription';
 
 export const subscribeToPollVotes = (
   pollId: string,
@@ -53,6 +53,36 @@ export const subscribeToPollVotes = (
   );
 };
 
+const parseWhatsAppMemberDoc = (id: string, data: Record<string, unknown>): WhatsAppMemberMapping => {
+  const contact = extractWhatsAppContactFields(data);
+  return {
+    id,
+    voterId: String(data.voterId || id),
+    aliasVoterIds: contact.aliasVoterIds,
+    pushName: contact.pushName,
+    profilePicUrl: contact.profilePicUrl,
+    phone: contact.phone,
+    groups: extractGroupTags(data.groups),
+    uid: (data.uid as string) || undefined,
+    clubId: (data.clubId as string) || undefined,
+    clubLinks: data.clubLinks && typeof data.clubLinks === 'object' ? (data.clubLinks as WhatsAppMemberMapping['clubLinks']) : undefined,
+    matchedBy: (data.matchedBy as WhatsAppMemberMapping['matchedBy']) || undefined,
+    updatedAt: (data.updatedAt as string) || undefined,
+    updatedBy: (data.updatedBy as string) || undefined,
+  };
+};
+
+export const fetchWhatsAppMembersFromServer = async (): Promise<WhatsAppMemberMapping[]> => {
+  const path = 'whatsapp_members';
+  try {
+    const snap = await getDocsFromServer(collection(db, path));
+    return snap.docs.map((d) => parseWhatsAppMemberDoc(d.id, d.data()));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.LIST, path);
+    return [];
+  }
+};
+
 export const subscribeToWhatsAppMembers = (
   onData: (members: WhatsAppMemberMapping[]) => void,
   onError: (err: Error) => void
@@ -60,28 +90,7 @@ export const subscribeToWhatsAppMembers = (
   const path = 'whatsapp_members';
   return onSnapshot(
     collection(db, path),
-    (snap) => {
-      const parsed: WhatsAppMemberMapping[] = snap.docs.map((d) => {
-        const data = d.data();
-        const contact = extractWhatsAppContactFields(data);
-        return {
-          id: d.id,
-          voterId: String(data.voterId || d.id),
-          aliasVoterIds: contact.aliasVoterIds,
-          pushName: contact.pushName,
-          profilePicUrl: contact.profilePicUrl,
-          phone: contact.phone,
-          groups: extractGroupTags(data.groups),
-          uid: data.uid || undefined,
-          clubId: data.clubId || undefined,
-          clubLinks: data.clubLinks && typeof data.clubLinks === 'object' ? data.clubLinks : undefined,
-          matchedBy: data.matchedBy || undefined,
-          updatedAt: data.updatedAt || undefined,
-          updatedBy: data.updatedBy || undefined,
-        };
-      });
-      onData(parsed);
-    },
+    (snap) => onData(snap.docs.map((d) => parseWhatsAppMemberDoc(d.id, d.data()))),
     (error) => {
       try {
         handleFirestoreError(error, OperationType.LIST, path);

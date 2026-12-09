@@ -32,7 +32,18 @@ export const createInviteSlice: StateCreator<AppState, [], [], InviteSlice> = (s
     try {
       const q = query(collection(db, 'invites'), where('clubId', '==', clubId));
       const snap = await getDocs(q);
-      const invites = snap.docs.map(d => d.data() as ClubInvite);
+      const invites: ClubInvite[] = [];
+      for (const d of snap.docs) {
+        const data = d.data() as ClubInvite;
+        if (data.token && d.id !== data.token && /^[a-zA-Z0-9_-]{8,128}$/.test(data.token)) {
+          const migrated: ClubInvite = { ...data, id: data.token };
+          await setDoc(doc(db, 'invites', data.token), migrated, { merge: true }).catch(() => {});
+          await deleteDoc(d.ref).catch(() => {});
+          invites.push(migrated);
+        } else {
+          invites.push({ ...data, id: d.id });
+        }
+      }
       set({ invites, isLoadingInvites: false });
     } catch (err) {
       console.error("Error fetching invites:", err);
@@ -47,7 +58,7 @@ export const createInviteSlice: StateCreator<AppState, [], [], InviteSlice> = (s
     const token = generateSecureInviteToken();
     const now = Date.now();
     const newInvite: ClubInvite = {
-      id: doc(collection(db, 'invites')).id,
+      id: token,
       clubId,
       role,
       autoApprove: false,

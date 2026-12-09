@@ -1,17 +1,43 @@
 import React, { useCallback, useRef } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { StitchSeaBackdrop } from './StitchSeaBackdrop';
 import { WakeFrameMetrics, WheelchairLaunchButton } from './WheelchairLaunchButton';
 import { buildWakeSplitClipPaths } from './wakeSplitClip';
 import { MarinaWeatherCard } from '../weather/MarinaWeatherCard';
+import { useMarinaWeather } from '../../hooks/useMarinaWeather';
 
 interface SeaSplitLockScreenProps {
   onUnlock: () => void;
   resetSignal?: number;
 }
 
-const SplashContentPanel: React.FC<{ isPrimary?: boolean }> = ({ isPrimary = false }) => (
+interface SplashContentPanelProps {
+  isPrimary?: boolean;
+  weatherState: ReturnType<typeof useMarinaWeather>;
+}
+
+const SplashContentPanel: React.FC<SplashContentPanelProps> = ({
+  isPrimary = false,
+  weatherState,
+}) => (
   <div className="relative w-full h-full bg-[#FAFCFF] flex flex-col overflow-hidden safe-area-top safe-area-bottom">
     <StitchSeaBackdrop />
+
+    <div className="absolute top-4 left-4 z-20 safe-area-top">
+      <button
+        type="button"
+        onClick={weatherState.refresh}
+        disabled={weatherState.isLoading}
+        aria-label="רענן תחזית"
+        title="רענן תחזית"
+        className="min-h-[44px] min-w-[44px] rounded-xl tile-3d text-slate-600 hover:text-brand-700 flex items-center justify-center"
+      >
+        <RefreshCw
+          size={17}
+          className={weatherState.isLoading ? 'animate-spin text-brand-600' : ''}
+        />
+      </button>
+    </div>
 
     <div className="relative z-10 flex-1 min-h-0 w-full overflow-y-auto flex items-center justify-center px-5 pt-4 sm:pt-8 pb-2">
       <div className="w-full max-w-md md:max-w-5xl mx-auto flex flex-col md:grid md:grid-cols-[auto_minmax(0,440px)] items-center justify-center gap-3.5 sm:gap-5 md:gap-10 lg:gap-14">
@@ -24,7 +50,7 @@ const SplashContentPanel: React.FC<{ isPrimary?: boolean }> = ({ isPrimary = fal
         </div>
 
         <div data-splash-metrics={isPrimary ? 'true' : undefined} className="w-full min-w-0">
-          <MarinaWeatherCard variant="splash" />
+          <MarinaWeatherCard variant="splash" hideHeaderRefresh weatherState={weatherState} />
         </div>
       </div>
     </div>
@@ -40,6 +66,7 @@ export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({
 }) => {
   const fullPanelRef = useRef<HTMLDivElement | null>(null);
   const rightWingRef = useRef<HTMLDivElement | null>(null);
+  const weatherState = useMarinaWeather(true);
 
   const handleWakeFrame = useCallback((metrics: WakeFrameMetrics) => {
     const clip = buildWakeSplitClipPaths(
@@ -100,7 +127,7 @@ export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({
         ref={fullPanelRef}
         className="absolute inset-0 z-10 will-change-[clip-path,opacity]"
       >
-        <SplashContentPanel isPrimary />
+        <SplashContentPanel isPrimary weatherState={weatherState} />
       </div>
 
       <div
@@ -109,7 +136,7 @@ export const SeaSplitLockScreen: React.FC<SeaSplitLockScreenProps> = ({
         style={{ display: 'none' }}
         className="absolute inset-0 z-10 pointer-events-none will-change-[clip-path,opacity]"
       >
-        <SplashContentPanel />
+        <SplashContentPanel weatherState={weatherState} />
       </div>
 
       <WheelchairLaunchButton

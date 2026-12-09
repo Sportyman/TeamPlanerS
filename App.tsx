@@ -22,9 +22,13 @@ import { useSeaSplitLock } from './hooks/useSeaSplitLock';
 import { AccessLevel } from './types';
 import { addLog, subscribeToClubData } from './services/syncService';
 import { clearProfileMemCache } from './services/membershipHydration';
+import { clearManagedSubscriptions } from './services/clubSubscriptionManager';
+import { APP_OWNER_EMAIL } from './services/auth/userResourceLoader';
 import { installGlobalErrorListeners } from './services/logging/systemLogger';
 import { APP_VERSION } from './config/version';
 import { subscribeToClubBoatDefinitions } from './services/clubEquipmentService';
+import { useSessionCloudSync } from './hooks/useSessionCloudSync';
+import { resetClubSessionSyncBlocks } from './services/sessionCloudSync';
 import { auth } from './firebase';
 import { onAuthStateChanged, signOut } from 'firebase/auth';
 
@@ -32,12 +36,15 @@ const AppContent: React.FC<{ children: React.ReactNode; skipClubLoading?: boolea
   children,
   skipClubLoading = false,
 }) => {
-  const { user, activeClub, isInitialLoading } = useAppStore();
+  const { user, activeClub, isInitialLoading, authInitialized, isLoadingResources } = useAppStore();
+
+  const syncEnabled = Boolean(user && activeClub && authInitialized && !isLoadingResources && !skipClubLoading);
+  useSessionCloudSync(activeClub, user?.uid, syncEnabled);
 
   useEffect(() => {
     let unsubData: (() => void) | undefined;
     let unsubBoats: (() => void) | undefined;
-    if (user && activeClub) {
+    if (user && activeClub && authInitialized && !isLoadingResources) {
       const clubLabel = useAppStore.getState().clubs.find((c) => c.id === activeClub)?.label || '';
       unsubData = subscribeToClubData(activeClub);
       unsubBoats = subscribeToClubBoatDefinitions(activeClub, clubLabel);
@@ -46,7 +53,7 @@ const AppContent: React.FC<{ children: React.ReactNode; skipClubLoading?: boolea
       if (unsubData) unsubData();
       if (unsubBoats) unsubBoats();
     };
-  }, [user?.uid, activeClub]);
+  }, [user?.uid, activeClub, authInitialized, isLoadingResources]);
 
   if (!skipClubLoading && activeClub && isInitialLoading) {
     return <MainLayout><LoadingScreen message="טוען נתוני פעילות..." /></MainLayout>;
@@ -91,13 +98,14 @@ const App: React.FC = () => {
             isLoadingResources: false,
           });
           clearProfileMemCache();
+          clearManagedSubscriptions();
           setAuthInitialized(true);
           return;
         }
         wasSignedInRef.current = true;
         const state = useAppStore.getState();
         const email = firebaseUser.email.toLowerCase().trim();
-        const isOwner = email === 'shay4383@gmail.com' || state.protectedAdmins.some((a) => a.toLowerCase() === email);
+        const isOwner = email === APP_OWNER_EMAIL || state.protectedAdmins.some((a) => a.toLowerCase() === email);
         const isSuperAdmin = isOwner || state.superAdmins.some((a) => a.toLowerCase() === email);
 
         useAppStore.setState({
@@ -105,7 +113,7 @@ const App: React.FC = () => {
           isLoadingResources: true,
         });
         setAuthInitialized(true);
-        addLog('Auth state: signed-in user detected', 'SYNC', { emailVerified: firebaseUser.emailVerified, isOwner, isSuperAdmin });
+        addLog('Auth state: signed-in user detected', 'SYNC', { emailVerified: firebaseUser.emailVerified });
         await loadUserResources(firebaseUser.uid);
       } else {
         if (wasSignedInRef.current) {
@@ -113,6 +121,8 @@ const App: React.FC = () => {
           lockNow();
         }
         clearProfileMemCache();
+        clearManagedSubscriptions();
+        resetClubSessionSyncBlocks();
         useAppStore.setState({
           user: null, userProfile: null, memberships: [], accessGrants: [], people: [], invites: [],
           superAdmins: [], protectedAdmins: [], permissions: [], snapshots: {}, isLoadingResources: false,

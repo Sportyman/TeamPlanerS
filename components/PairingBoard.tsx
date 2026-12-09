@@ -6,13 +6,15 @@ import { useAppStore } from '../store';
 import { confirmAction } from '../store/useConfirmStore';
 import { usePairingShare } from '../hooks/usePairingShare';
 import { usePermissions } from '../hooks/usePermissions';
-import { Team, Person, BoatDefinition } from '../types';
-import { PairingTeamCard } from './pairing/PairingTeamCard';
+import { Person, BoatDefinition } from '../types';
+import { PairingGroupSection } from './pairing/PairingGroupSection';
 import { PairingShareModal } from './pairing/PairingShareModal';
 import { PairingAddMemberModal } from './pairing/PairingAddMemberModal';
 import { PairingPrintView } from './pairing/PairingPrintView';
 import { ParticipantContactSheet } from './session/ParticipantContactSheet';
 import { resolveClubTerminology } from '../services/clubTerminologyService';
+import { buildBoardGroups } from '../services/pairing/boardGrouping';
+import { tryGenerateAlternativePairings } from '../services/pairing/remixPairing';
 
 interface PairingBoardProps {
   effectivePeople?: Person[];
@@ -23,7 +25,7 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
   const navigate = useNavigate();
   const {
     activeClub, sessions, histories, futures, people, reorderSessionMembers, swapMembers,
-    undo, redo, updateTeamBoatType, runPairing, addManualTeam, removeTeam, addGuestToTeam,
+    undo, redo, updateTeamBoatType, replaceTeamsWithHistory, addManualTeam, removeTeam, addGuestToTeam,
     assignMemberToTeam, removeMemberFromTeam, clubSettings, clubs, addNotification,
   } = useAppStore();
   const { canViewMedical, canViewPhones } = usePermissions();
@@ -61,8 +63,20 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
   };
 
   const handleRemix = async () => {
-    const ok = await confirmAction({ title: 'ערבוב שיבוץ מחדש', message: 'השיבוץ הנוכחי יוחלף בשיבוץ חדש. להמשיך?', confirmLabel: 'ערבב מחדש' });
-    if (ok) runPairing(effectivePeople && effectivePeople.length > 0 ? effectivePeople : undefined, boatDefinitions.length > 0 ? boatDefinitions : undefined);
+    const sourcePeople = effectivePeople && effectivePeople.length > 0 ? effectivePeople : people.filter((p) => p.clubId === activeClub);
+    const present = sourcePeople.filter((p) => p.clubId === activeClub && session.presentPersonIds.includes(p.id));
+    const probe = tryGenerateAlternativePairings(present, session.inventory, boatDefinitions, session.teams);
+    if (!probe.changed) {
+      addNotification('לא ניתן ליצור שיבוץ שונה תחת התנאים והציוד הקיימים', 'INFO');
+      return;
+    }
+    const ok = await confirmAction({
+      title: 'ערבוב שיבוץ מחדש',
+      message: 'ליצור הצעת שיבוץ אקראית חדשה התואמת לכל החוקים?',
+      confirmLabel: 'ערבב מחדש',
+      cancelLabel: 'חזרה',
+    });
+    if (ok) { replaceTeamsWithHistory(probe.teams); addNotification('נוצר שיבוץ חלופי חדש', 'SUCCESS'); }
   };
 
   const handleDeleteWithAnim = (id: string, action: () => void) => {
@@ -114,14 +128,15 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
   const allClubPeople = effectivePeople && effectivePeople.length > 0 ? effectivePeople : people.filter((p) => p.clubId === activeClub);
   const assignments = new Map<string, string>();
   session.teams.forEach((t, idx) => t.members.forEach((m) => assignments.set(m.id, `${terminology.unitLabel} ${idx + 1}`)));
+  const boardGroups = buildBoardGroups(session.teams, boatLabels);
 
   return (
-    <div className="space-y-5 pb-16">
+    <div className="space-y-4 pb-16">
       <PairingShareModal
         shareUrl={shareUrl} onClose={() => setShareUrl(null)}
         onCopy={() => {
           if (!shareUrl) return;
-          navigator.clipboard.writeText(shareUrl).then(() => { addNotification('קישור השיתוף הועתק (בתוקף ל-24 שעות)!', 'SUCCESS'); setShareUrl(null); });
+          navigator.clipboard.writeText(shareUrl).then(() => { addNotification('קישור השיתוף הועתק (בתוקף עד לאחר הפעילות)!', 'SUCCESS'); setShareUrl(null); });
         }}
         onOpenInline={() => { const u = shareUrl; setShareUrl(null); if (u && u.includes('#')) navigate(u.split('#')[1]); }}
       />
@@ -131,48 +146,44 @@ export const PairingBoard: React.FC<PairingBoardProps> = ({ effectivePeople, boa
         onAddGuest={(name) => { if (addMemberTeamId) addGuestToTeam(addMemberTeamId, name); setAddMemberTeamId(null); }}
       />
 
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2 print:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-xl font-extrabold text-slate-900">לוח שיבוצים</h2>
+          {swapSource && <span className="text-xs font-bold text-brand-700 bg-sky-50 px-2.5 py-1 rounded-lg">בחר משתתף שני להחלפה...</span>}
+        </div>
+        <div className="flex items-center gap-1.5 flex-nowrap overflow-x-auto pb-0.5">
+          <button onClick={addManualTeam} className="min-h-[38px] bg-brand-600 hover:bg-brand-700 text-white px-2.5 rounded-xl flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0">
+            <Plus size={15} /> <span>הוסף {terminology.unitLabel}</span>
+          </button>
+          <button onClick={handleRemix} className="min-h-[38px] min-w-[36px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-brand-700 hover:bg-sky-50 shrink-0" title="ערבב מחדש" aria-label="ערבב מחדש"><Shuffle size={16} /></button>
+          <button onClick={undo} disabled={!history?.length} className="min-h-[38px] px-2 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1 text-xs font-bold whitespace-nowrap shrink-0" title="ביטול פעולה"><RotateCcw size={15} /> <span>ביטול</span></button>
+          <button onClick={redo} disabled={!future?.length} className="min-h-[38px] min-w-[36px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 shrink-0" title="בצע שוב" aria-label="בצע שוב"><RotateCw size={15} /></button>
+          <button onClick={handleOpenCleanView} className="min-h-[38px] px-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1 whitespace-nowrap shrink-0"><Eye size={15} /> <span>מבט נקי</span></button>
+          <button onClick={handleShareClick} className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shrink-0" title="שיתוף" aria-label="שיתוף"><Share2 size={16} /></button>
+          <button onClick={() => window.print()} className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-xl bg-slate-900 hover:bg-slate-800 text-white shrink-0" title="הדפס" aria-label="הדפס"><Printer size={16} /></button>
+        </div>
+      </div>
+
       <div className="bg-white p-3 rounded-2xl border border-slate-200/80 flex flex-wrap gap-3 items-center justify-center print:hidden">
         <span className="text-xs font-bold text-slate-400">מלאי:</span>
         {inventoryStatus.map((stat) => (
           <div key={stat.id} className="flex items-center gap-1.5 text-xs tabular-nums">
             <span className="text-slate-700 font-semibold">{stat.label}:</span>
-            <span className={`font-mono font-bold px-1.5 py-0.5 rounded ${stat.used > stat.total ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>
-              {stat.used}/{stat.total}
-            </span>
+            <span className={`font-mono font-bold px-1.5 py-0.5 rounded ${stat.used > stat.total ? 'bg-red-100 text-red-700' : 'bg-slate-100 text-slate-700'}`}>{stat.used}/{stat.total}</span>
           </div>
         ))}
       </div>
 
-      <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 print:hidden">
-        <div className="flex items-center gap-3">
-          <h2 className="text-xl font-extrabold text-slate-900">לוח שיבוצים</h2>
-          <button onClick={addManualTeam} className="min-h-[44px] bg-brand-600 hover:bg-brand-700 text-white px-3.5 rounded-xl flex items-center gap-1.5 text-sm font-bold whitespace-nowrap">
-            <Plus size={17} /> <span>הוסף {terminology.unitLabel}</span>
-          </button>
-        </div>
-        <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-          {swapSource && <span className="text-xs font-bold text-brand-700 bg-sky-50 px-3 py-2 rounded-xl">בחר משתתף שני להחלפה...</span>}
-          <button onClick={handleRemix} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-brand-700 hover:bg-sky-50" title="ערבב מחדש" aria-label="ערבב מחדש"><Shuffle size={18} /></button>
-          <button onClick={undo} disabled={!history?.length} className="min-h-[44px] px-3 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40 flex items-center gap-1 text-xs font-bold whitespace-nowrap"><RotateCcw size={16} /> <span>ביטול</span></button>
-          <button onClick={redo} disabled={!future?.length} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 disabled:opacity-40" aria-label="בצע שוב"><RotateCw size={17} /></button>
-          <button onClick={handleOpenCleanView} className="min-h-[44px] px-3.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"><Eye size={16} /> <span>מבט נקי</span></button>
-          <button onClick={handleShareClick} className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"><Share2 size={16} /> <span>שיתוף</span></button>
-          <button onClick={() => window.print()} className="min-h-[44px] px-4 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap"><Printer size={16} /> <span>הדפס</span></button>
-        </div>
-      </div>
-
       <div className="print:hidden">
         <DragDropContext onDragEnd={onDragEnd}>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {session.teams.map((team: Team, index: number) => (
-              <PairingTeamCard
-                key={team.id} team={team} index={index} boatDefinitions={boatDefinitions}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {boardGroups.map((group) => (
+              <PairingGroupSection
+                key={group.key} group={group} boatDefinitions={boatDefinitions}
                 unitLabel={terminology.unitLabel} unitDefinite={terminology.unitDefinite}
-                swapSource={swapSource} deletingItems={deletingItems}
-                canViewMedical={canViewMedical} canViewPhones={canViewPhones}
-                onUpdateBoatType={updateTeamBoatType} onOpenAddMember={setAddMemberTeamId}
-                onDeleteTeam={handleDeleteTeam} onRemoveMember={handleRemoveMember}
-                onSwapClick={handleSwapClick} onInspectContact={setInspectPerson}
+                swapSource={swapSource} deletingItems={deletingItems} canViewMedical={canViewMedical} canViewPhones={canViewPhones}
+                onUpdateBoatType={updateTeamBoatType} onOpenAddMember={setAddMemberTeamId} onDeleteTeam={handleDeleteTeam}
+                onRemoveMember={handleRemoveMember} onSwapClick={handleSwapClick} onInspectContact={setInspectPerson}
               />
             ))}
           </div>

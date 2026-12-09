@@ -1,5 +1,5 @@
 import { db } from '../firebase';
-import { collection, query, where, getDocs, doc, updateDoc, increment } from 'firebase/firestore';
+import { doc, getDoc, updateDoc, increment } from 'firebase/firestore';
 import { AccessLevel, ClubInvite, MembershipStatus, Role, UserProfile } from '../types';
 import { joinClub } from './profileService';
 import { sendNotificationToClub } from './syncService';
@@ -20,10 +20,10 @@ export const validateInviteToken = async (token: string): Promise<ClubInvite | n
   try {
     const cleanToken = token.trim();
     if (!/^[a-zA-Z0-9_-]{8,128}$/.test(cleanToken)) return null;
-    const q = query(collection(db, 'invites'), where('token', '==', cleanToken), where('isActive', '==', true));
-    const snap = await getDocs(q);
-    if (snap.empty) return null;
-    const invite = snap.docs[0].data() as ClubInvite;
+    const snap = await getDoc(doc(db, 'invites', cleanToken));
+    if (!snap.exists()) return null;
+    const invite = snap.data() as ClubInvite;
+    if (invite.token && invite.token !== cleanToken) return null;
     return isInviteValid(invite) ? invite : null;
   } catch (err) {
     console.error('Token validation error:', err);

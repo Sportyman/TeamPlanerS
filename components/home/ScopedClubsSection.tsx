@@ -1,9 +1,10 @@
-import React, { useState } from 'react';
-import { ArrowLeft, Calendar, Clock, LayoutGrid, List, MapPin, Settings2, Ship, Waves } from 'lucide-react';
+import React, { useMemo, useState } from 'react';
+import { ArrowLeft, Bike, Calendar, Clock, Compass, LayoutGrid, List, MapPin, Mountain, Settings2, Ship, Waves } from 'lucide-react';
 import { PendingMembershipEntry, ScopedClubEntry } from '../../services/auth/clubVisibilityService';
 import { computeNextClubSession } from '../../services/scheduleService';
 import { ManagementTier } from '../../types/rbac';
 import { ClubEmblemTile } from './ClubEmblemTile';
+import { buildClubPaletteMap, resolveClubVisualPalette } from '../../services/clubVisualPalette';
 
 type ClubsViewMode = 'ICONS' | 'CARDS';
 const VIEW_MODE_KEY = 'etgarim_clubs_view_mode';
@@ -34,6 +35,7 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
   onOpenStatus,
 }) => {
   const [viewMode, setViewMode] = useState<ClubsViewMode>(() => readInitialViewMode());
+  const paletteMap = useMemo(() => buildClubPaletteMap(authorizedClubs.map((e) => e.club)), [authorizedClubs]);
 
   const handleSetViewMode = (mode: ClubsViewMode) => {
     setViewMode(mode);
@@ -82,27 +84,11 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
             </div>
 
             <div className="inline-flex items-center p-1 rounded-2xl surface-3d gap-1" role="group" aria-label="אופן תצוגת חוגים">
-              <button
-                type="button"
-                onClick={() => handleSetViewMode('ICONS')}
-                aria-pressed={viewMode === 'ICONS'}
-                className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  viewMode === 'ICONS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <LayoutGrid size={14} />
-                <span>סמלים</span>
+              <button type="button" onClick={() => handleSetViewMode('ICONS')} aria-pressed={viewMode === 'ICONS'} className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${viewMode === 'ICONS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+                <LayoutGrid size={14} /><span>סמלים</span>
               </button>
-              <button
-                type="button"
-                onClick={() => handleSetViewMode('CARDS')}
-                aria-pressed={viewMode === 'CARDS'}
-                className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${
-                  viewMode === 'CARDS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'
-                }`}
-              >
-                <List size={14} />
-                <span>מפורט</span>
+              <button type="button" onClick={() => handleSetViewMode('CARDS')} aria-pressed={viewMode === 'CARDS'} className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${viewMode === 'CARDS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+                <List size={14} /><span>מפורט</span>
               </button>
             </div>
           </div>
@@ -110,27 +96,32 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
           {viewMode === 'ICONS' ? (
             <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3.5 sm:gap-5">
               {authorizedClubs.map((entry) => (
-                <ClubEmblemTile key={entry.club.id} club={entry.club} onSelect={onSelectClub} />
+                <ClubEmblemTile
+                  key={entry.club.id}
+                  club={entry.club}
+                  palette={paletteMap.get(entry.club.id)}
+                  onSelect={onSelectClub}
+                />
               ))}
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {authorizedClubs.map((entry) => {
                 const upcoming = computeNextClubSession(entry.club);
-                const isSailing = entry.club.id === 'SAILING' || entry.club.label.includes('שייט');
+                const visual = paletteMap.get(entry.club.id) || resolveClubVisualPalette(entry.club);
                 const canManageClub = entry.tier >= ManagementTier.CLUB_COORDINATOR;
 
                 return (
-                  <article key={entry.club.id} className="surface-3d rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4">
+                  <article key={entry.club.id} className={`surface-3d rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4 ${visual.cardBorderTop}`}>
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-11 h-11 rounded-2xl bg-gradient-to-b from-sky-400 to-brand-600 text-white shadow-[0_3px_0_#075985] flex items-center justify-center shrink-0">
-                            {isSailing ? <Ship size={21} /> : <Waves size={21} />}
+                          <div className={`w-11 h-11 rounded-2xl bg-gradient-to-b ${visual.medallionBg} text-white ${visual.smallIconShadow} flex items-center justify-center shrink-0`}>
+                            {visual.domain === 'SAILING' ? <Ship size={21} /> : visual.domain === 'CYCLING' ? <Bike size={21} /> : visual.domain === 'CLIMBING' ? <Mountain size={21} /> : visual.domain === 'NAVIGATION' ? <Compass size={21} /> : <Waves size={21} />}
                           </div>
                           <div className="min-w-0">
                             <h3 className="text-base sm:text-lg font-extrabold text-slate-900 truncate">{entry.club.label}</h3>
-                            <p className="text-xs font-semibold text-brand-700 truncate">
+                            <p className={`text-xs font-semibold truncate ${visual.roleTextClass}`}>
                               {entry.roleLabel}
                               {entry.scopeSummary && entry.tier >= ManagementTier.DOMAIN_COORDINATOR ? ` · ${entry.scopeSummary}` : ''}
                               {entry.isTemporary ? ' · מילוי מקום זמני' : ''}
@@ -151,7 +142,7 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
 
                       {upcoming ? (
                         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs font-semibold text-slate-600 tabular-nums">
-                          <span className="flex items-center gap-1"><Calendar size={13} className="text-brand-600 shrink-0" /><span>{upcoming.dayName}, {upcoming.displayDate}</span></span>
+                          <span className="flex items-center gap-1"><Calendar size={13} className={`${visual.roleTextClass} shrink-0`} /><span>{upcoming.dayName}, {upcoming.displayDate}</span></span>
                           <span className="flex items-center gap-1"><Clock size={13} className="text-slate-400 shrink-0" /><span>{upcoming.startTime}</span></span>
                           {upcoming.locationName && <span className="flex items-center gap-1"><MapPin size={13} className="text-emerald-600 shrink-0" /><span>{upcoming.locationName}</span></span>}
                         </div>
@@ -160,13 +151,8 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      onClick={() => onSelectClub(entry.club.id)}
-                      className="w-full min-h-[48px] px-4 rounded-2xl btn-3d-primary text-white font-bold text-sm flex items-center justify-center gap-2 whitespace-nowrap"
-                    >
-                      <span>פתח פעילות</span>
-                      <ArrowLeft size={17} />
+                    <button type="button" onClick={() => onSelectClub(entry.club.id)} className={`w-full min-h-[48px] px-4 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2 whitespace-nowrap transition-all ${visual.ctaGradient}`}>
+                      <span>פתח פעילות</span><ArrowLeft size={17} />
                     </button>
                   </article>
                 );

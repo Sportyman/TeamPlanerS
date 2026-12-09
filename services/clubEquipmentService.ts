@@ -3,6 +3,7 @@ import { doc, onSnapshot, setDoc, Unsubscribe } from 'firebase/firestore';
 import { BoatDefinition, ClubID } from '../types';
 import { KAYAK_DEFINITIONS, SAILING_DEFINITIONS } from '../mockData';
 import { useAppStore } from '../store';
+import { acquireManagedSubscription } from './clubSubscriptionManager';
 
 export const getDefaultBoatDefs = (clubId: string, label = ''): BoatDefinition[] => {
   const combined = `${clubId} ${label}`.toLowerCase();
@@ -36,17 +37,25 @@ export const saveClubDisplaySettings = async (
 };
 
 export const subscribeToClubBoatDefinitions = (clubId: ClubID, clubLabel = ''): Unsubscribe => {
-  return onSnapshot(doc(db, 'clubs', clubId), (snap) => {
-    const data = snap.exists() ? snap.data() : null;
-    const store = useAppStore.getState();
-    const existing = store.clubSettings[clubId]?.boatDefinitions;
-    if (Array.isArray(data?.boatDefinitions) && data.boatDefinitions.length > 0) {
-      store.setClubBoatDefinitions(clubId, data.boatDefinitions as BoatDefinition[]);
-    } else if (!existing || existing.length === 0) {
-      store.setClubBoatDefinitions(clubId, getDefaultBoatDefs(clubId, clubLabel));
-    }
-    if (typeof data?.showAttendanceCount === 'boolean') {
-      store.setClubDisplaySettings(clubId, data.showAttendanceCount);
-    }
-  }, () => {});
+  return acquireManagedSubscription(`club-boats:${clubId}`, () =>
+    onSnapshot(doc(db, 'clubs', clubId), (snap) => {
+      const data = snap.exists() ? snap.data() : null;
+      const store = useAppStore.getState();
+      const existing = store.clubSettings[clubId]?.boatDefinitions;
+      const nextDefs =
+        Array.isArray(data?.boatDefinitions) && data.boatDefinitions.length > 0
+          ? (data.boatDefinitions as BoatDefinition[])
+          : (!existing || existing.length === 0 ? getDefaultBoatDefs(clubId, clubLabel) : null);
+
+      if (nextDefs && JSON.stringify(existing || []) !== JSON.stringify(nextDefs)) {
+        store.setClubBoatDefinitions(clubId, nextDefs);
+      }
+      if (typeof data?.showAttendanceCount === 'boolean') {
+        const currentClub = store.clubs.find((c) => c.id === clubId);
+        if (currentClub && Boolean(currentClub.showAttendanceCount) !== data.showAttendanceCount) {
+          store.setClubDisplaySettings(clubId, data.showAttendanceCount);
+        }
+      }
+    }, () => {})
+  );
 };

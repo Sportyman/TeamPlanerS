@@ -1,9 +1,12 @@
 import React from 'react';
 import { Bike, Compass, Mountain, Waves } from 'lucide-react';
 import { Club } from '../../types';
+import { ClubActivityDomain } from '../../services/clubTerminologyService';
+import { ClubVisualPalette, resolveClubVisualPalette } from '../../services/clubVisualPalette';
 
 interface ClubEmblemTileProps {
   club: Club;
+  palette?: ClubVisualPalette;
   onSelect: (clubId: string) => void;
 }
 
@@ -24,66 +27,30 @@ const KayakEmblemSvg: React.FC = () => (
   </svg>
 );
 
-const resolveClubVisual = (club: Club) => {
-  const id = (club.id || '').toUpperCase();
-  const label = club.label || '';
-
-  if (id === 'SAILING' || label.includes('שייט')) {
-    return {
-      medallionBg: 'from-sky-400 to-brand-700',
-      medallionShadow: 'shadow-[0_5px_0_#075985,0_12px_20px_-8px_rgba(2,132,199,0.5)]',
-      icon: <SailEmblemSvg />,
-    };
+const renderDomainIcon = (domain: ClubActivityDomain): React.ReactNode => {
+  switch (domain) {
+    case 'SAILING': return <SailEmblemSvg />;
+    case 'KAYAK': return <KayakEmblemSvg />;
+    case 'CYCLING': return <Bike size={30} className="text-white" />;
+    case 'CLIMBING': return <Mountain size={30} className="text-white" />;
+    case 'NAVIGATION': return <Compass size={30} className="text-white" />;
+    default: return <Waves size={30} className="text-white" />;
   }
-  if (id === 'KAYAKS' || label.includes('קייאק') || label.includes('קאיאק') || label.includes('חתירה')) {
-    return {
-      medallionBg: 'from-cyan-400 to-teal-600',
-      medallionShadow: 'shadow-[0_5px_0_#115E59,0_12px_20px_-8px_rgba(13,148,136,0.45)]',
-      icon: <KayakEmblemSvg />,
-    };
-  }
-  if (label.includes('אופנ') || label.includes('רכיבה')) {
-    return {
-      medallionBg: 'from-amber-400 to-orange-600',
-      medallionShadow: 'shadow-[0_5px_0_#9A3412,0_12px_20px_-8px_rgba(234,88,12,0.42)]',
-      icon: <Bike size={30} className="text-white" />,
-    };
-  }
-  if (label.includes('טיפוס') || label.includes('סנפלינג') || label.includes('הרים')) {
-    return {
-      medallionBg: 'from-emerald-400 to-emerald-700',
-      medallionShadow: 'shadow-[0_5px_0_#065F46,0_12px_20px_-8px_rgba(5,150,105,0.42)]',
-      icon: <Mountain size={30} className="text-white" />,
-    };
-  }
-  if (label.includes('ניווט') || label.includes('צלילה')) {
-    return {
-      medallionBg: 'from-indigo-400 to-blue-700',
-      medallionShadow: 'shadow-[0_5px_0_#1E3A8A,0_12px_20px_-8px_rgba(29,78,216,0.42)]',
-      icon: <Compass size={30} className="text-white" />,
-    };
-  }
-
-  return {
-    medallionBg: 'from-sky-400 to-sky-700',
-    medallionShadow: 'shadow-[0_5px_0_#0369A1,0_12px_20px_-8px_rgba(3,105,161,0.42)]',
-    icon: <Waves size={30} className="text-white" />,
-  };
 };
 
-export const ClubEmblemTile: React.FC<ClubEmblemTileProps> = ({ club, onSelect }) => {
-  const { medallionBg, medallionShadow, icon } = resolveClubVisual(club);
+export const ClubEmblemTile: React.FC<ClubEmblemTileProps> = ({ club, palette, onSelect }) => {
+  const visual = palette || resolveClubVisualPalette(club);
 
   return (
     <button
       type="button"
       onClick={() => onSelect(club.id)}
-      className="group tile-3d rounded-[28px] p-4 sm:p-5 flex flex-col items-center justify-center gap-3.5 text-center min-h-[144px] hover:-translate-y-0.5 focus:outline-none focus:ring-4 focus:ring-sky-200"
+      className={`group rounded-[28px] border border-b-[4px] shadow-[0_10px_20px_-10px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] p-4 sm:p-5 flex flex-col items-center justify-center gap-3.5 text-center min-h-[144px] hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-4 focus:ring-sky-200 ${visual.tileBgTint}`}
     >
       <span
-        className={`w-[72px] h-[72px] rounded-[22px] bg-gradient-to-b ${medallionBg} ${medallionShadow} border border-white/50 flex items-center justify-center transition-transform duration-150 group-hover:scale-105`}
+        className={`w-[72px] h-[72px] rounded-[22px] bg-gradient-to-b ${visual.medallionBg} ${visual.medallionShadow} border border-white/50 flex items-center justify-center transition-transform duration-150 group-hover:scale-105`}
       >
-        {icon}
+        {renderDomainIcon(visual.domain)}
       </span>
       <span className="font-extrabold text-sm sm:text-base text-slate-900 leading-snug line-clamp-2">
         {club.label}

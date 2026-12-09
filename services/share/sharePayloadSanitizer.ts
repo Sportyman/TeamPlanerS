@@ -10,6 +10,8 @@ export interface PublicShareMember {
 export interface PublicShareTeam {
   id: string;
   boatType: string;
+  boatCount?: number;
+  buddyGroup?: string;
   members: PublicShareMember[];
 }
 
@@ -50,15 +52,21 @@ export const buildPublicSharePayloadObject = (params: {
   maskNames?: boolean;
   expiresAt?: string;
 }): PublicSharePayload => {
-  const cleanTeams: PublicShareTeam[] = params.teams.map((t, idx) => ({
-    id: safeText(t.id, 40) || `team-${idx + 1}`,
-    boatType: safeText(t.boatType, 60) || 'UNKNOWN',
-    members: (t.members || []).map((m: Person) => ({
-      name: params.maskNames ? maskPublicMemberName(m.name) : safeText(m.name, 80) || 'משתתף',
-      role: VALID_ROLES.has(m.role) ? m.role : Role.MEMBER,
-      gender: VALID_GENDERS.has(m.gender) ? m.gender : Gender.MALE,
-    })),
-  }));
+  const cleanTeams: PublicShareTeam[] = params.teams.map((t, idx) => {
+    const cleanBuddy = safeText(t.buddyGroup, 100);
+    const cleanCount = typeof t.boatCount === 'number' && Number.isFinite(t.boatCount) ? Math.max(0, Math.min(20, Math.round(t.boatCount))) : 1;
+    return {
+      id: safeText(t.id, 40) || `team-${idx + 1}`,
+      boatType: safeText(t.boatType, 60) || 'UNKNOWN',
+      boatCount: cleanCount,
+      ...(cleanBuddy ? { buddyGroup: cleanBuddy } : {}),
+      members: (t.members || []).map((m: Person) => ({
+        name: params.maskNames ? maskPublicMemberName(m.name) : safeText(m.name, 80) || 'משתתף',
+        role: VALID_ROLES.has(m.role) ? m.role : Role.MEMBER,
+        gender: VALID_GENDERS.has(m.gender) ? m.gender : Gender.MALE,
+      })),
+    };
+  });
 
   const cleanLabels: Record<string, string> = {};
   Object.entries(params.boatLabels || {}).forEach(([k, v]) => {
@@ -87,25 +95,15 @@ export const buildPublicSharePayloadObject = (params: {
   };
 };
 
-export const buildPublicShareEncodedPayload = (params: {
-  teams: Team[];
-  club?: Club | null;
-  upcoming?: UpcomingSessionInfo | null;
-  boatLabels: Record<string, string>;
-}): string => {
-  const payload = buildPublicSharePayloadObject({ ...params, maskNames: true });
-  return btoa(unescape(encodeURIComponent(JSON.stringify(payload))));
-};
-
-export const parsePublicShareEncodedPayload = (encoded: string): PublicSharePayload => {
-  const jsonString = decodeURIComponent(escape(atob(encoded)));
-  const raw = JSON.parse(jsonString);
-  return sanitizeParsedSharePayload(raw);
-};
-
 export const sanitizeParsedSharePayload = (raw: any): PublicSharePayload => {
   if (!raw || typeof raw !== 'object' || !Array.isArray(raw.teams)) {
     throw new Error('Invalid share payload');
+  }
+  if (typeof raw.expiresAt === 'string') {
+    const expMs = Date.parse(raw.expiresAt);
+    if (Number.isFinite(expMs) && Date.now() > expMs) {
+      throw new Error('תוקף קישור השיתוף פג.');
+    }
   }
   const safeLabels: Record<string, string> = { ...BoatTypeLabel };
   if (raw.labels && typeof raw.labels === 'object') {
@@ -115,17 +113,25 @@ export const sanitizeParsedSharePayload = (raw: any): PublicSharePayload => {
       if (key && val) safeLabels[key] = val;
     });
   }
-  const safeTeams: PublicShareTeam[] = raw.teams.slice(0, 60).map((t: any, idx: number) => ({
-    id: safeText(t?.id, 40) || `team-${idx + 1}`,
-    boatType: safeText(t?.boatType, 60) || 'UNKNOWN',
-    members: Array.isArray(t?.members)
-      ? t.members.slice(0, 20).map((m: any) => ({
-          name: safeText(m?.name, 80) || 'משתתף',
-          role: VALID_ROLES.has(m?.role) ? (m.role as Role) : Role.MEMBER,
-          gender: VALID_GENDERS.has(m?.gender) ? (m.gender as Gender) : Gender.MALE,
-        }))
-      : [],
-  }));
+  const safeTeams: PublicShareTeam[] = raw.teams.slice(0, 60).map((t: any, idx: number) => {
+    const cleanBuddy = safeText(t?.buddyGroup, 100);
+    const cleanCount = typeof t?.boatCount === 'number' && Number.isFinite(t.boatCount)
+      ? Math.max(0, Math.min(20, Math.round(t.boatCount)))
+      : (safeText(t?.boatType, 60) === 'UNKNOWN' ? 0 : 1);
+    return {
+      id: safeText(t?.id, 40) || `team-${idx + 1}`,
+      boatType: safeText(t?.boatType, 60) || 'UNKNOWN',
+      boatCount: cleanCount,
+      ...(cleanBuddy ? { buddyGroup: cleanBuddy } : {}),
+      members: Array.isArray(t?.members)
+        ? t.members.slice(0, 20).map((m: any) => ({
+            name: safeText(m?.name, 80) || 'משתתף',
+            role: VALID_ROLES.has(m?.role) ? (m.role as Role) : Role.MEMBER,
+            gender: VALID_GENDERS.has(m?.gender) ? (m.gender as Gender) : Gender.MALE,
+          }))
+        : [],
+    };
+  });
   return {
     clubName: safeText(raw.clubName, 80),
     ...(typeof raw.clubDomain === 'string' && raw.clubDomain.trim() ? { clubDomain: safeText(raw.clubDomain, 40) } : {}),

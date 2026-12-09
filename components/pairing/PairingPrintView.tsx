@@ -1,9 +1,10 @@
 import React from 'react';
-import { ShipWheel } from 'lucide-react';
-import { Club, Person, Team } from '../../types';
+import { Club, Team } from '../../types';
 import { computeNextClubSession } from '../../services/scheduleService';
-import { resolveClubTerminology, getGroupSizeLabel } from '../../services/clubTerminologyService';
-import { getClubCapabilities } from '../../services/clubCapabilitiesService';
+import { resolveClubTerminology } from '../../services/clubTerminologyService';
+import { buildCleanViewData } from '../../services/share/cleanViewGrouping';
+import { PublicShareTeam } from '../../services/share/sharePayloadSanitizer';
+import { PublicTeamCard } from './PublicTeamCard';
 
 interface PairingPrintViewProps {
   club?: Club;
@@ -16,45 +17,59 @@ export const PairingPrintView: React.FC<PairingPrintViewProps> = ({ club, teams,
   const tStr = upcoming ? (upcoming.endTime ? `${upcoming.startTime}–${upcoming.endTime}` : upcoming.startTime) : '';
   const activeLabels = teams.map((t) => boatLabels[t.boatType] || t.boatType).filter(Boolean);
   const terminology = resolveClubTerminology(club, activeLabels);
-  const { usesSkippers } = getClubCapabilities(club);
+
+  const shareLikeTeams: PublicShareTeam[] = teams.map((t) => ({
+    id: t.id,
+    boatType: t.boatType,
+    boatCount: t.boatCount,
+    buddyGroup: t.buddyGroup,
+    members: t.members.map((m) => ({ name: m.name, role: m.role, gender: m.gender })),
+  }));
+  const cleanData = buildCleanViewData(shareLikeTeams, boatLabels, terminology.domain);
+  const hasBothSections = cleanData.specialPairings.length > 0 && cleanData.regularPairings.length > 0;
 
   return (
-    <div className="hidden print:block space-y-6">
-      <div className="text-center mb-6">
-        <h1 className="text-3xl font-bold">רשימת שיבוצים לאימון{club ? ` — ${club.label}` : ''}</h1>
-        <p className="text-lg text-slate-600 mt-1.5">
+    <div className="hidden print:block space-y-4">
+      <div className="text-center border-b-2 border-slate-400 pb-3">
+        <h1 className="text-2xl font-black text-black">שיבוצי אימון{club ? ` — ${club.label}` : ''}</h1>
+        <p className="text-sm font-semibold text-slate-700 mt-1">
           {upcoming ? `${upcoming.dayName}, ${upcoming.displayDate} · ${tStr}${upcoming.locationName ? ` · ${upcoming.locationName}` : ''}` : new Date().toLocaleDateString('he-IL')}
         </p>
+        {cleanData.equipmentTotals.length > 0 && (
+          <p className="text-sm font-extrabold text-black mt-2 tabular-nums">
+            ציוד נדרש: {cleanData.equipmentTotals.map((eq) => `${eq.count} ${eq.label}`).join(' · ')} ({cleanData.totalMembers} משתתפים)
+          </p>
+        )}
       </div>
 
-      <div className="grid grid-cols-1 gap-4">
-        {teams.map((team, idx) => {
-          const equipLabel = boatLabels[team.boatType] || team.boatType;
-          const sizeLabel = getGroupSizeLabel(team.members.length);
-          return (
-            <div key={team.id} className="border-b border-slate-300 pb-2.5 break-inside-avoid page-break-inside-avoid">
-              <div className="flex items-baseline gap-2.5 mb-1.5">
-                <span className="text-xl font-bold">{terminology.unitLabel} {idx + 1}</span>
-                {sizeLabel && <span className="text-sm font-semibold text-slate-600">· {sizeLabel}</span>}
-                {equipLabel && equipLabel !== terminology.unitLabel && (
-                  <span className="text-xs px-2 py-0.5 bg-slate-100 rounded border border-slate-300">{equipLabel}</span>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-x-5 gap-y-1 pr-4">
-                {team.members.map((m: Person) => (
-                  <div key={m.id} className="flex items-center gap-1">
-                    <span className="text-lg font-medium">{m.name}</span>
-                    {usesSkippers && m.isSkipper && <ShipWheel size={14} className="text-black" />}
-                  </div>
-                ))}
-                {team.members.length === 0 && <span className="text-slate-400 italic">{terminology.emptyUnitLabel}</span>}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+      {cleanData.specialPairings.length > 0 && (
+        <div className="space-y-2.5">
+          {hasBothSections && <div className="text-xs font-black text-black">ציוותים מיוחדים</div>}
+          <div className="space-y-3">
+            {cleanData.specialPairings.map((item, idx) => (
+              <PublicTeamCard key={item.id} item={item} displayNumber={idx + 1} terminology={terminology} />
+            ))}
+          </div>
+        </div>
+      )}
 
-      <div className="mt-8 pt-4 border-t border-slate-400 text-center text-sm text-slate-500" dir="ltr">
+      {cleanData.regularPairings.length > 0 && (
+        <div className="space-y-2.5">
+          {hasBothSections && <div className="text-xs font-black text-black pt-1">ציוותים</div>}
+          <div className="space-y-3">
+            {cleanData.regularPairings.map((item, idx) => (
+              <PublicTeamCard
+                key={item.id}
+                item={item}
+                displayNumber={cleanData.specialPairings.length + idx + 1}
+                terminology={terminology}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+
+      <div className="mt-6 pt-3 border-t border-slate-300 text-center text-xs text-slate-500" dir="ltr">
         אתגרים · TeamPlaner
       </div>
     </div>

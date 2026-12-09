@@ -76,9 +76,9 @@ export const calculateSessionBoatRecommendation = (
         neededDoubles -= 1;
         neededSingles += 2;
       } else if (neededDoubles === 0 && volunteerSingles.length + independentPassengers.length + privatePaddlers.length === 1) {
-        warnings.push('נותר חותר יחיד בלבד — יש לצרף לבן זוג או קבוצה (אין יציאה לבד למים).');
+        warnings.push('נותר משתתף יחיד בלבד — קבוצה חייבת לכלול 2 משתתפים ומעלה.');
       } else if (neededDoubles > 0) {
-        warnings.push('מומלץ שהחותר בקיאק היחיד יצטרף צמוד לקיאק הזוגי כשני כלי שיט יחד.');
+        warnings.push('החותר בקיאק היחיד/הפרטי יצורף לקיאק זוגי ליצירת שלישייה (3 משתתפים יחד).');
       }
     }
 

@@ -31,9 +31,9 @@ export const useAppStore = create<AppState>()(
     }),
     {
       name: 'etgarim-storage',
-      version: 52.0,
+      version: 56.0,
       migrate: (persistedState: unknown, version: number) => {
-        const state = (persistedState as Partial<AppState> | null) || {};
+        const state = (persistedState as Partial<AppState> & { pairingDirty?: boolean } | null) || {};
         if (version < 52 && state.sessions) {
           const cleanedSessions: typeof state.sessions = {};
           Object.entries(state.sessions).forEach(([clubId, sess]) => {
@@ -43,7 +43,11 @@ export const useAppStore = create<AppState>()(
               teams: [],
             };
           });
-          return { activeClub: state.activeClub || null, clubSettings: state.clubSettings, clubs: state.clubs, locations: state.locations, sessions: cleanedSessions };
+          return { activeClub: state.activeClub || null, clubSettings: state.clubSettings, clubs: state.clubs, locations: state.locations, sessions: cleanedSessions, pairingDirtyByClub: {} };
+        }
+        if (version < 56) {
+          const { pairingDirty: _dropped, ...rest } = state;
+          return { ...rest, pairingDirtyByClub: {} };
         }
         return state;
       },
@@ -53,21 +57,21 @@ export const useAppStore = create<AppState>()(
         }
       },
       partialize: (state) => {
-        const sanitizedSessions: typeof state.sessions = {};
+        const savedSessions: typeof state.sessions = {};
         Object.entries(state.sessions || {}).forEach(([clubId, sess]) => {
-          sanitizedSessions[clubId] = {
+          savedSessions[clubId] = {
             inventory: sess?.inventory || {},
-            presentPersonIds: [],
-            teams: [],
+            presentPersonIds: Array.isArray(sess?.presentPersonIds) ? sess.presentPersonIds : [],
+            teams: Array.isArray(sess?.teams) ? sess.teams : [],
           };
         });
         return {
           activeClub: state.activeClub,
-          sessions: sanitizedSessions,
+          sessions: savedSessions,
           clubSettings: state.clubSettings,
           clubs: state.clubs,
           locations: state.locations,
-          pairingDirty: state.pairingDirty,
+          pairingDirtyByClub: state.pairingDirtyByClub,
           seenNotificationKeys: state.seenNotificationKeys,
         };
       },

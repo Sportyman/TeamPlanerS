@@ -6,10 +6,8 @@ import { DEFAULT_KEYWORD_RULES } from '../config/whatsappDefaults';
 import { getPollColorToken } from '../services/whatsapp/pollFormatting';
 import { buildWhatsAppGroupCatalog, doesPollMatchConfig, getEffectiveLinkedIds, resolveLinkedGroupItems } from '../services/whatsapp/groupCatalog';
 import { resolvePollActivityWindow } from '../services/whatsapp/pollScheduleWindow';
-import {
-  fetchRecentPollVotesForClub, subscribeToClubWhatsAppConfig,
-  subscribeToPollsEvents, subscribeToWhatsAppMembers,
-} from '../services/whatsapp/whatsappSubscriptions';
+import { subscribeToClubWhatsAppConfig } from '../services/whatsapp/whatsappSubscriptions';
+import { acquireSharedPollsEvents, acquireSharedWhatsAppMembers, fetchRecentPollVotesForClubCached, refreshSharedWhatsAppFromServer } from '../services/whatsapp/sharedWaSubscriptions';
 import { usePollVotesSubscription } from './usePollVotesSubscription';
 import { addLog } from '../services/syncService';
 
@@ -30,8 +28,10 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
     clubId: activeClub || '', linkedGroups: [], keywordRules: DEFAULT_KEYWORD_RULES, pollColors: {},
   });
   const [selectedPollId, setSelectedPollId] = useState<string>('');
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [configReadyClub, setConfigReadyClub] = useState<string | null>(null);
+  const [pollsReady, setPollsReady] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
+  const isLoading = Boolean(userId && activeClub) && (!pollsReady || configReadyClub !== activeClub);
   const [retryKey, setRetryKey] = useState<number>(0);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
@@ -45,49 +45,46 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
   }, [activeClub]);
 
   useEffect(() => {
-    const refreshClock = () => {
-      if (document.visibilityState === 'visible') setNowMs(Date.now());
-    };
+    const refreshClock = () => { if (document.visibilityState === 'visible') setNowMs(Date.now()); };
     const timer = window.setInterval(() => setNowMs(Date.now()), 60_000);
     document.addEventListener('visibilitychange', refreshClock);
-    return () => {
-      window.clearInterval(timer);
-      document.removeEventListener('visibilitychange', refreshClock);
-    };
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', refreshClock); };
   }, []);
 
-  useEffect(() => {
-    const handleSyncRefresh = () => { setNowMs(Date.now()); setRetryKey((k) => k + 1); };
-    window.addEventListener('teamplaner:sync-refresh', handleSyncRefresh);
-    return () => window.removeEventListener('teamplaner:sync-refresh', handleSyncRefresh);
-  }, []);
-
-  useEffect(() => {
-    if (!userId || !activeClub) { setIsLoading(false); return; }
-    setIsLoading(true);
+  const triggerServerRefresh = useCallback(() => {
     setError(null);
-    const unsubConfig = subscribeToClubWhatsAppConfig(activeClub, (cfg) => {
+    setNowMs(Date.now());
+    setRetryKey((k) => k + 1);
+    return refreshSharedWhatsAppFromServer(userId);
+  }, [userId]);
+
+  useEffect(() => {
+    const onRefresh = () => { void triggerServerRefresh(); };
+    window.addEventListener('teamplaner:sync-refresh', onRefresh);
+    return () => window.removeEventListener('teamplaner:sync-refresh', onRefresh);
+  }, [triggerServerRefresh]);
+
+  useEffect(() => {
+    if (!userId || !activeClub) { setConfigReadyClub(null); return; }
+    setConfigReadyClub(null);
+    setError(null);
+    return subscribeToClubWhatsAppConfig(activeClub, (cfg) => {
       setClubConfig(cfg);
+      setConfigReadyClub(activeClub);
       addLog(`WA config synced for ${activeClub}`, 'WA', { linkedGroups: cfg.linkedGroups.length, linkedGroupIds: cfg.linkedGroupIds?.length || 0 });
-    }, (err) => setError(err.message));
-    const unsubMembers = subscribeToWhatsAppMembers((list) => {
-      setMappings(list);
-      const missingName = list.filter((m) => !m.pushName).length;
-      const missingPic = list.filter((m) => !m.profilePicUrl).length;
-      addLog(`WA members snapshot`, 'WA', { total: list.length, missingName, missingPic });
-    }, (err) => setError(err.message));
-    return () => { unsubConfig(); unsubMembers(); };
+    }, (err) => { setError(err.message); setConfigReadyClub(activeClub); });
   }, [userId, activeClub, retryKey]);
 
   useEffect(() => {
-    if (!userId || !activeClub) return;
-    const unsubPolls = subscribeToPollsEvents(
-      undefined,
-      (list) => { setPolls(list); setIsLoading(false); addLog('WA polls snapshot', 'WA', { totalPolls: list.length }); },
-      (err) => { setError(err.message); setIsLoading(false); }
-    );
-    return () => unsubPolls();
-  }, [userId, activeClub, retryKey]);
+    if (!userId) return;
+    return acquireSharedWhatsAppMembers(userId, setMappings, (err) => setError(err.message));
+  }, [userId]);
+
+  useEffect(() => {
+    if (!userId) { setPollsReady(false); return; }
+    setPollsReady(false);
+    return acquireSharedPollsEvents(userId, (list) => { setPolls(list); setPollsReady(true); }, (err) => { setError(err.message); setPollsReady(true); });
+  }, [userId]);
 
   const pollColors = clubConfig.pollColors;
   const hiddenPollSet = useMemo(() => new Set(clubConfig.hiddenPollIds || []), [clubConfig.hiddenPollIds]);
@@ -138,7 +135,7 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
   useEffect(() => {
     if (!userId || !relevantPollIdsKey) { setHistoricalVotes([]); return; }
     let cancelled = false;
-    fetchRecentPollVotesForClub(relevantPollIdsKey.split(',')).then((allVotes) => {
+    fetchRecentPollVotesForClubCached(relevantPollIdsKey.split(','), retryKey > 0).then((allVotes) => {
       if (!cancelled) setHistoricalVotes(allVotes);
     });
     return () => { cancelled = true; };
@@ -193,6 +190,6 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
     polls, relevantPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig,
     selectedPollId, setSelectedPollId, voteAlerts, setVoteAlerts, recentChangedVoters, isLoading, error,
     groupCatalog, effectiveLinkedGroupIds, linkedGroupItems,
-    retry: () => setRetryKey((k) => k + 1), setResolvedVotersRef,
+    retry: triggerServerRefresh, setResolvedVotersRef,
   };
 };

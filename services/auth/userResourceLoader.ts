@@ -3,6 +3,9 @@ import { getUserProfile, getUserMemberships } from '../profileService';
 import { fetchGlobalConfig } from '../syncService';
 import { fetchUserAccessGrants } from './accessGrantService';
 import { clearProfileMemCache } from '../membershipHydration';
+import { clearCrossClubEnrichmentCache } from '../crossClubEnrichmentService';
+import { clearManagedSubscriptions } from '../clubSubscriptionManager';
+import { clearSharedWhatsAppCaches } from '../whatsapp/sharedWaSubscriptions';
 import { isGrantActive } from './rbacService';
 import { canUserAccessClub, computeUserScopeVisibility } from './clubVisibilityService';
 import { addLog } from '../logging/systemLogger';
@@ -15,6 +18,9 @@ export const UNAUTHORIZED_ACCOUNT_MSG =
 
 export const clearLocalCachesOnLogout = () => {
   clearProfileMemCache();
+  clearCrossClubEnrichmentCache();
+  clearSharedWhatsAppCaches();
+  clearManagedSubscriptions();
   try {
     localStorage.removeItem('etgarim-storage');
     Object.keys(localStorage).forEach((key) => {

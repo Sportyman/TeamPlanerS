@@ -1,4 +1,5 @@
 import { DefaultBoatTypes, Person, Role, Team } from '../types';
+import { groupTeamsIntoWaterPods } from './pairing/podGrouping';
 
 export interface PairingCluster {
   id: string;
@@ -64,78 +65,34 @@ export const buildClusters = (people: Person[]): PairingCluster[] => {
   return clusters;
 };
 
-export const isClusterCompatible = (cluster: PairingCluster, currentMembers: Person[]): boolean => {
-  for (const newPerson of cluster.members) {
-    for (const existing of currentMembers) {
-      if (newPerson.cannotPairWith?.includes(existing.id)) return false;
-      if (existing.cannotPairWith?.includes(newPerson.id)) return false;
-      if (newPerson.genderConstraint?.type !== 'NONE' && newPerson.genderConstraint?.strength === 'MUST') {
-        if (newPerson.genderConstraint.type === 'MALE' && existing.gender !== 'MALE') return false;
-        if (newPerson.genderConstraint.type === 'FEMALE' && existing.gender !== 'FEMALE') return false;
+export const areMembersCompatible = (membersA: Person[], membersB: Person[]): boolean => {
+  for (const a of membersA) {
+    for (const b of membersB) {
+      if (a.cannotPairWith?.includes(b.id) || b.cannotPairWith?.includes(a.id)) return false;
+      if (a.genderConstraint?.type !== 'NONE' && a.genderConstraint?.strength === 'MUST') {
+        if (a.genderConstraint.type === 'MALE' && b.gender !== 'MALE') return false;
+        if (a.genderConstraint.type === 'FEMALE' && b.gender !== 'FEMALE') return false;
       }
-      if (existing.genderConstraint?.type !== 'NONE' && existing.genderConstraint?.strength === 'MUST') {
-        if (existing.genderConstraint.type === 'MALE' && newPerson.gender !== 'MALE') return false;
-        if (existing.genderConstraint.type === 'FEMALE' && newPerson.gender !== 'FEMALE') return false;
+      if (b.genderConstraint?.type !== 'NONE' && b.genderConstraint?.strength === 'MUST') {
+        if (b.genderConstraint.type === 'MALE' && a.gender !== 'MALE') return false;
+        if (b.genderConstraint.type === 'FEMALE' && a.gender !== 'FEMALE') return false;
       }
     }
   }
   return true;
 };
 
+export const isClusterCompatible = (cluster: PairingCluster, currentMembers: Person[]): boolean =>
+  areMembersCompatible(cluster.members, currentMembers);
+
+export const hasAffinityBetweenMembers = (membersA: Person[], membersB: Person[]): boolean =>
+  membersA.some((a) => a.preferPairWith?.some((id) => membersB.some((b) => b.id === id)) || a.mustPairWith?.some((id) => membersB.some((b) => b.id === id))) ||
+  membersB.some((b) => b.preferPairWith?.some((id) => membersA.some((a) => a.id === id)) || b.mustPairWith?.some((id) => membersA.some((a) => a.id === id)));
+
 export const hasAffinityWithTeam = (cluster: PairingCluster, teamMembers: Person[]): boolean =>
-  cluster.members.some((m) => m.preferPairWith?.some((pid) => teamMembers.some((tm) => tm.id === pid))) ||
-  teamMembers.some((tm) => tm.preferPairWith?.some((pid) => cluster.members.some((cm) => cm.id === pid)));
+  hasAffinityBetweenMembers(cluster.members, teamMembers);
 
-export const groupSingleKayaksIntoPods = (singleTeams: Team[]): Team[] => {
-  if (singleTeams.length === 0) return [];
-  if (singleTeams.length === 1) {
-    const solo = singleTeams[0];
-    return [{
-      ...solo,
-      buddyGroup: 'קיאק יחיד בודד',
-      warnings: [...(solo.warnings || []), 'אסור לצאת לבד — חובה לצרף לזוג או שלישייה'],
-    }];
-  }
+export { groupTeamsIntoWaterPods };
 
-  const vols = singleTeams.filter((t) => t.members[0]?.role === Role.VOLUNTEER || t.members[0]?.role === Role.INSTRUCTOR)
-    .sort((a, b) => (b.members[0]?.rank || 0) - (a.members[0]?.rank || 0));
-  const mems = singleTeams.filter((t) => t.members[0]?.role === Role.MEMBER || t.members[0]?.role === Role.GUEST)
-    .sort((a, b) => (a.members[0]?.rank || 0) - (b.members[0]?.rank || 0));
-
-  const pods: { label: string; items: Team[]; warn?: string }[] = [];
-  while (vols.length > 0 && mems.length > 0) {
-    pods.push({ label: 'מתנדב + חבר', items: [vols.shift()!, mems.shift()!] });
-  }
-  // Remaining members: pair high rank with high/medium rank
-  const highMems = mems.sort((a, b) => (b.members[0]?.rank || 0) - (a.members[0]?.rank || 0));
-  while (highMems.length >= 2) {
-    const a = highMems.shift()!;
-    const b = highMems.shift()!;
-    const lowPair = (a.members[0]?.rank || 0) <= 2 && (b.members[0]?.rank || 0) <= 2;
-    pods.push({
-      label: lowPair ? 'זוג חברים' : 'זוג בדירוג מתקדם/ממוצע',
-      items: [a, b],
-      warn: lowPair ? 'זוג יחידים בדירוג נמוך ללא מתנדב' : undefined,
-    });
-  }
-  while (vols.length >= 2) {
-    pods.push({ label: 'זוג מתנדבים', items: [vols.shift()!, vols.shift()!] });
-  }
-
-  const oddLeftover = highMems[0] || vols[0];
-  if (oddLeftover && pods.length > 0) {
-    pods[pods.length - 1].items.push(oddLeftover);
-    pods[pods.length - 1].label = 'שלישיית יחידים';
-  }
-
-  const ordered: Team[] = [];
-  pods.forEach((pod, idx) => {
-    const kind = pod.items.length === 3 ? 'שלישייה' : 'זוג';
-    const groupText = `קבוצת חתירה ${idx + 1} (${kind} · ${pod.label})`;
-    pod.items.forEach((team) => {
-      const warnings = [...(team.warnings || []), ...(pod.warn ? [pod.warn] : [])];
-      ordered.push({ ...team, buddyGroup: groupText, warnings: warnings.length ? warnings : undefined });
-    });
-  });
-  return ordered;
-};
+export const groupSingleKayaksIntoPods = (singleTeams: Team[]): Team[] =>
+  groupTeamsIntoWaterPods([], singleTeams);

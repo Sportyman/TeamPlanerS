@@ -162,6 +162,9 @@ export const WhatsAppDashboardView: React.FC = () => {
                   {linkedGroupItems.length === 0 ? 'טרם צוותה קבוצת וואטסאפ לחוג זה.' : 'אין כרגע סקרים מוצגים מקבוצת הוואטסאפ של חוג זה.'}
                 </p>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
+                  <button type="button" onClick={handleRefresh} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold min-h-[40px]">
+                    <RefreshCw size={14} /><span>בדוק סקרים חדשים</span>
+                  </button>
                   {linkedGroupItems.length === 0 && (
                     <Link to="/app/whatsapp/pairing" className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-bold min-h-[40px]">
                       <Link2 size={14} /><span>עבור לדף שיוך קבוצת וואטסאפ</span>

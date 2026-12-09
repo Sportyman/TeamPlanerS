@@ -2,6 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useAppStore } from '../store';
 import { hasAccess, calculateEffectiveAccess } from '../services/auth/permissionsService';
 import { resolveEffectiveClubAccess, tierToLegacyAccessLevel } from '../services/auth/rbacService';
+import { APP_OWNER_EMAIL } from '../services/auth/userResourceLoader';
 import { AccessLevel } from '../types';
 import { ManagementTier, PermissionKey } from '../types/rbac';
 
@@ -20,7 +21,7 @@ export const usePermissions = () => {
     const email = user.email?.toLowerCase().trim() || '';
     const isOwner = Boolean(
       user.isOwner ||
-      email === 'shay4383@gmail.com' ||
+      email === APP_OWNER_EMAIL ||
       protectedAdmins.some((a) => a.toLowerCase().trim() === email)
     );
     const activeClubObj = activeClub ? clubs.find((c) => c.id === activeClub) || null : null;

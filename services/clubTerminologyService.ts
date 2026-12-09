@@ -132,8 +132,9 @@ export const resolveClubTerminology = (
 
 export const getGroupSizeLabel = (count: number): string => {
   if (count <= 0) return '';
-  if (count === 1) return 'יחיד';
+  if (count === 1) return 'משתתף יחיד';
   if (count === 2) return 'זוג';
   if (count === 3) return 'שלישייה';
+  if (count === 4) return 'רביעייה';
   return `קבוצה (${count})`;
 };

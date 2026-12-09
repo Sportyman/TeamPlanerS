@@ -109,7 +109,7 @@ export const resetAllParticipantsExceptSuperAdmins = async (
     addLog(`Clean reset: access_grants read warning (${err})`, 'WARN');
   }
 
-  const [profilesSnap, membershipsSnap, whatsappSnap, pollsSnap, votesSnap, notifSnap, pairingsSnap, invitesSnap, clubsSnap] =
+  const [profilesSnap, membershipsSnap, whatsappSnap, pollsSnap, votesSnap, notifSnap, pairingsSnap, invitesSnap, clubsSnap, sessionsSnap] =
     await Promise.all([
       fetchCol('profiles'),
       fetchCol('memberships'),
@@ -120,6 +120,7 @@ export const resetAllParticipantsExceptSuperAdmins = async (
       fetchCol('shared_pairings').catch(() => null),
       fetchCol('invites').catch(() => null),
       fetchCol('clubs').catch(() => null),
+      fetchCol('club_sessions').catch(() => null),
     ]);
 
   const profileByUid = new Map<string, Record<string, unknown>>();
@@ -187,6 +188,7 @@ export const resetAllParticipantsExceptSuperAdmins = async (
     ...(notifSnap?.docs || []).map((d) => d.ref),
     ...(pairingsSnap?.docs || []).map((d) => d.ref),
     ...(invitesSnap?.docs || []).map((d) => d.ref),
+    ...(sessionsSnap?.docs || []).map((d) => d.ref),
   ];
   const deletedMiscDocs = await deleteDocsInBatches(miscRefs);
 
@@ -248,7 +250,7 @@ export const resetAllParticipantsExceptSuperAdmins = async (
     invites: [],
     attendanceHistories: {},
     attendanceRedoHistories: {},
-    pairingDirty: false,
+    pairingDirtyByClub: {},
     userProfile: store.userProfile
       ? { ...store.userProfile, photoURL: undefined, isSkipper: false }
       : store.userProfile,

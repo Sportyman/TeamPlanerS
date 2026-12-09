@@ -117,3 +117,17 @@ export const canUserAccessClub = (params: {
   const vis = computeUserScopeVisibility(params);
   return vis.authorizedClubs.some((entry) => entry.club.id === params.clubId);
 };
+
+export const hasManagementHomeAccess = (params: {
+  userEmail?: string | null;
+  isSuperAdmin: boolean;
+  isOwner?: boolean;
+  memberships: ClubMembership[];
+  accessGrants: AccessGrant[];
+  clubs: Club[];
+  userProfile?: UserProfile | null;
+}): boolean => {
+  if (!params.userEmail) return false;
+  const vis = computeUserScopeVisibility(params);
+  return vis.canAccessSuperAdmin || vis.authorizedClubs.length > 0;
+};

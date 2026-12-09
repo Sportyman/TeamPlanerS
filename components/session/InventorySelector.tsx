@@ -4,6 +4,7 @@ import { calculateSessionBoatRecommendation } from '../../services/boatAllocatio
 import { Settings, Anchor, Wind, ShipWheel, ArrowLeft, Sparkles, AlertTriangle, Users, ChevronDown, ChevronUp, X } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { getClubCapabilities } from '../../services/clubCapabilitiesService';
+import { confirmAction } from '../../store/useConfirmStore';
 
 interface InventorySelectorProps {
   clubLabel: string;
@@ -40,6 +41,28 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
   const totalSeats = boatDefinitions.reduce((sum, def) => sum + (Number(localInventory[def.id]) || 0) * def.capacity, 0);
   const recommendation = useMemo(() => calculateSessionBoatRecommendation(presentPeople, boatDefinitions, localInventory), [presentPeople, boatDefinitions, localInventory]);
   const absentPeople = useMemo(() => allClubPeople.filter((p) => !presentPeople.some((pr) => pr.id === p.id)), [allClubPeople, presentPeople]);
+  const hasDivergedFromRecommended = useMemo(
+    () => boatDefinitions.some((def) => (Number(localInventory[def.id]) || 0) !== (Number(recommendation.recommendedInventory[def.id]) || 0)),
+    [boatDefinitions, localInventory, recommendation]
+  );
+  const hasCalculationImpact = presentPeople.length > 0 && hasManualEdit && (hasDivergedFromRecommended || totalSeats < presentPeople.length);
+
+  const handleStartClick = async () => {
+    if (hasCalculationImpact) {
+      const hasShortage = totalSeats < presentPeople.length;
+      const ok = await confirmAction({
+        title: hasShortage ? 'חוסר במקומות ציוד' : 'להמשיך ללא חישוב מחדש?',
+        message: hasShortage
+          ? `הוגדרו ${totalSeats} מקומות ל-${presentPeople.length} משתתפים. להמשיך לשיבוץ?`
+          : 'הציוד שונה ידנית. להמשיך לשיבוץ עם הכמויות שהוזנו?',
+        confirmLabel: 'המשך',
+        cancelLabel: 'חזרה',
+        tone: hasShortage ? 'danger' : 'primary',
+      });
+      if (!ok) return;
+    }
+    onStartPairing();
+  };
 
   return (
     <div ref={sectionRef} tabIndex={-1} className="surface-3d p-4 sm:p-6 rounded-3xl max-w-2xl mx-auto space-y-5 outline-none scroll-mt-4">
@@ -64,15 +87,17 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
             <div className="flex items-center gap-2 text-xs font-bold text-brand-900 min-w-0">
               <Sparkles size={15} className="text-brand-600 shrink-0" />
-              <span>{hasManualEdit ? 'המלצת מערכת (הציוד שונה ידנית)' : 'ברירת מחדל מומלצת למשתתפי היום'}</span>
+              <span>{hasDivergedFromRecommended ? 'המלצת מערכת (הציוד שונה ידנית)' : 'ברירת מחדל מומלצת למשתתפי היום'}</span>
             </div>
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0">
               <button type="button" onClick={() => setShowParticipants((v) => !v)} className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl tile-3d text-slate-700 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
                 <Users size={13} /> <span>משתתפים היום ({presentPeople.length})</span> {showParticipants ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
-              <button type="button" onClick={() => onApplyRecommendedInventory(recommendation.recommendedInventory)} className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl btn-3d-primary text-white text-xs font-bold whitespace-nowrap">
-                חשב מחדש לפי ההמלצה
-              </button>
+              {hasDivergedFromRecommended && (
+                <button type="button" onClick={() => onApplyRecommendedInventory(recommendation.recommendedInventory)} className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl btn-3d-primary text-white text-xs font-bold whitespace-nowrap">
+                  חשב מחדש לפי ההמלצה
+                </button>
+              )}
             </div>
           </div>
           <p className="text-xs text-slate-700 tabular-nums">{recommendation.summaryText}</p>
@@ -147,7 +172,7 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
 
       <div className="pt-4 flex justify-between gap-4">
         <button onClick={onBack} className="min-h-[48px] px-4 text-slate-500 font-bold hover:text-slate-800 transition-colors">ביטול</button>
-        <button onClick={onStartPairing} disabled={boatDefinitions.length === 0} className="flex-1 min-h-[50px] btn-3d-primary disabled:opacity-50 text-white px-8 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2">
+        <button onClick={handleStartClick} disabled={boatDefinitions.length === 0} className="flex-1 min-h-[50px] btn-3d-primary disabled:opacity-50 text-white px-8 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2">
           צור שיבוצים <ArrowLeft size={20} />
         </button>
       </div>

@@ -3,15 +3,19 @@ import { HourlyMarinePoint } from '../../types/weather';
 import { fetchOpenMeteoMarineForecast } from './openMeteoService';
 import { getCompassDirectionHe, getWmoWeatherLabelHe, kmhToKnots } from './weatherDefaults';
 
+export const FLAT_SEA_MAX_WAVE_CM = 20;
+
 export interface MarinaWeatherSnapshot {
   stationName: string;
   observedHour: string;
+  observedDate: string;
   tempC: number | null;
   windKnots: number | null;
   windKmh: number | null;
   gustKnots: number | null;
   windDirectionHe: string;
   waveHeightCm: number | null;
+  isFlatSea: boolean | null;
   wavePeriodSec: number | null;
   weatherLabel: string;
   precipProbPct: number | null;
@@ -35,6 +39,12 @@ const getIsraelDateAndHour = (): { isoDate: string; hourStr: string; hourNum: nu
     hourStr: String(hourRaw).padStart(2, '0'),
     hourNum: hourRaw,
   };
+};
+
+const formatDisplayDateFromIso = (isoDate: string): string => {
+  const parts = isoDate.slice(0, 10).split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}.${parts[1]}.${parts[0].slice(2)}`;
 };
 
 const pickCurrentPoint = (hourly: HourlyMarinePoint[]): HourlyMarinePoint | null => {
@@ -61,16 +71,20 @@ export const fetchTelAvivMarinaWeather = async (
   const { name, lat, lng } = DEFAULT_PUBLIC_WEATHER_STATION;
   const forecast = await fetchOpenMeteoMarineForecast(lat, lng, forceRefresh);
   const pt = pickCurrentPoint(forecast.hourly);
+  const { isoDate } = getIsraelDateAndHour();
+  const waveHeightCm = pt?.waveHeightCm ?? null;
 
   return {
     stationName: name,
     observedHour: pt?.hourLabel || '--:--',
+    observedDate: formatDisplayDateFromIso(pt?.isoHour ? pt.isoHour.slice(0, 10) : isoDate),
     tempC: pt?.temperatureC !== null && pt?.temperatureC !== undefined ? Math.round(pt.temperatureC) : null,
     windKnots: pt?.windSpeedKmh !== null && pt?.windSpeedKmh !== undefined ? kmhToKnots(pt.windSpeedKmh) : null,
     windKmh: pt?.windSpeedKmh !== null && pt?.windSpeedKmh !== undefined ? Math.round(pt.windSpeedKmh) : null,
     gustKnots: pt?.windGustsKmh !== null && pt?.windGustsKmh !== undefined ? kmhToKnots(pt.windGustsKmh) : null,
     windDirectionHe: getCompassDirectionHe(pt?.windDirectionDeg ?? null),
-    waveHeightCm: pt?.waveHeightCm ?? null,
+    waveHeightCm,
+    isFlatSea: waveHeightCm !== null ? waveHeightCm <= FLAT_SEA_MAX_WAVE_CM : null,
     wavePeriodSec: pt?.wavePeriodSec !== null && pt?.wavePeriodSec !== undefined ? Math.round(pt.wavePeriodSec * 10) / 10 : null,
     weatherLabel: getWmoWeatherLabelHe(pt?.weatherCode ?? null),
     precipProbPct: pt?.precipProbPct ?? null,

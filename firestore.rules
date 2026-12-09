@@ -58,19 +58,70 @@ service cloud.firestore {
       return data.uid == uid
         && data.firstName is string && data.firstName.size() <= 60
         && data.lastName is string && data.lastName.size() <= 60
-        && (!('medicalNotes' in data) || (data.medicalNotes is string && data.medicalNotes.size() <= 1000))
-        && (!('primaryPhone' in data) || (data.primaryPhone is string && data.primaryPhone.size() <= 32));
+        && (!('medicalNotes' in data) || data.medicalNotes == null || (data.medicalNotes is string && data.medicalNotes.size() <= 2000))
+        && (!('primaryPhone' in data) || data.primaryPhone == null || (data.primaryPhone is string && data.primaryPhone.size() <= 50));
+    }
+
+    function isValidMembershipWrite(data) {
+      return data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 160
+        && data.clubId is string && data.clubId.size() >= 1 && data.clubId.size() <= 80
+        && (!('displayName' in data) || data.displayName == null || (data.displayName is string && data.displayName.size() <= 120))
+        && (!('firstName' in data) || data.firstName == null || (data.firstName is string && data.firstName.size() <= 60))
+        && (!('lastName' in data) || data.lastName == null || (data.lastName is string && data.lastName.size() <= 60))
+        && (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 50))
+        && (!('notes' in data) || data.notes == null || (data.notes is string && data.notes.size() <= 2000))
+        && (!('medicalNotes' in data) || data.medicalNotes == null || (data.medicalNotes is string && data.medicalNotes.size() <= 2000))
+        && (!('tags' in data) || (data.tags is list && data.tags.size() <= 30))
+        && (!('mustPairWith' in data) || (data.mustPairWith is list && data.mustPairWith.size() <= 30))
+        && (!('preferPairWith' in data) || (data.preferPairWith is list && data.preferPairWith.size() <= 30))
+        && (!('cannotPairWith' in data) || (data.cannotPairWith is list && data.cannotPairWith.size() <= 30))
+        && (!('activityHistory' in data) || (data.activityHistory is list && data.activityHistory.size() <= 150));
+    }
+
+    function isValidWhatsAppMember(data) {
+      return (!('voterId' in data) || (data.voterId is string && data.voterId.size() <= 160))
+        && (!('pushName' in data) || data.pushName == null || (data.pushName is string && data.pushName.size() <= 120))
+        && (!('profilePicUrl' in data) || data.profilePicUrl == null || (data.profilePicUrl is string && data.profilePicUrl.size() <= 650))
+        && (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 50))
+        && (!('uid' in data) || data.uid == null || (data.uid is string && data.uid.size() <= 160))
+        && (!('clubId' in data) || data.clubId == null || (data.clubId is string && data.clubId.size() <= 80))
+        && (!('aliasVoterIds' in data) || (data.aliasVoterIds is list && data.aliasVoterIds.size() <= 25))
+        && (!('groups' in data) || (data.groups is list && data.groups.size() <= 40));
     }
 
     function isValidSharedPairing(data) {
-      return data.clubId is string && data.clubId.size() <= 80
+      return data.keys().hasAll(['clubId', 'teams', 'sanitizedForPublic', 'createdBy', 'expiresAtMs'])
+        && data.keys().hasOnly([
+          'clubId', 'clubName', 'clubDomain', 'date', 'time', 'location', 'note',
+          'labels', 'teams', 'sanitizedForPublic', 'createdBy', 'createdAt', 'expiresAt', 'expiresAtMs'
+        ])
+        && data.clubId is string && data.clubId.size() >= 1 && data.clubId.size() <= 80
+        && (!('clubName' in data) || (data.clubName is string && data.clubName.size() <= 100))
+        && (!('clubDomain' in data) || (data.clubDomain is string && data.clubDomain.size() <= 40))
+        && (!('date' in data) || (data.date is string && data.date.size() <= 60))
+        && (!('time' in data) || (data.time is string && data.time.size() <= 40))
+        && (!('location' in data) || (data.location is string && data.location.size() <= 120))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 200))
         && data.teams is list && data.teams.size() <= 60
         && data.sanitizedForPublic == true
-        && data.expiresAtMs is int && data.expiresAtMs > request.time.toMillis();
+        && data.expiresAtMs is int
+        && data.expiresAtMs > request.time.toMillis()
+        && data.expiresAtMs <= request.time.toMillis() + 1209600000;
+    }
+
+    function isValidClubSession(data, clubId) {
+      return data.keys().hasAll(['clubId', 'inventory', 'presentPersonIds', 'teams', 'updatedAtMs', 'updatedByUid'])
+        && data.keys().hasOnly(['clubId', 'inventory', 'presentPersonIds', 'teams', 'updatedAtMs', 'updatedAt', 'updatedByUid', 'writerTabId'])
+        && data.clubId == clubId
+        && data.inventory is map
+        && data.presentPersonIds is list && data.presentPersonIds.size() <= 300
+        && data.teams is list && data.teams.size() <= 80
+        && data.updatedAtMs is int
+        && data.updatedByUid == request.auth.uid;
     }
 
     match /config/global {
-      allow read: if isVerified();
+      allow read: if isSuperAdmin();
       allow update: if isSuperAdmin()
         && 'shay4383@gmail.com' in request.resource.data.superAdmins
         && request.resource.data.superAdmins.hasAll(resource.data.protectedAdmins)
@@ -95,48 +146,78 @@ service cloud.firestore {
         resource.data.uid == request.auth.uid || isSuperAdmin() || isClubStaffOrInstructor(resource.data.clubId)
       );
       allow create: if isVerified() && isValidId(membershipId)
-        && request.resource.data.uid is string
-        && request.resource.data.clubId is string
+        && isValidMembershipWrite(request.resource.data)
         && (
           isSuperAdmin()
           || isClubAdmin(request.resource.data.clubId)
-          || isClubStaffOrInstructor(request.resource.data.clubId)
+          || (
+            isClubStaffOrInstructor(request.resource.data.clubId)
+            && (!('accessLevel' in request.resource.data) || request.resource.data.accessLevel == 0)
+            && (!('status' in request.resource.data) || request.resource.data.status == 'ACTIVE')
+          )
           || (
             request.resource.data.uid == request.auth.uid
+            && membershipId == (request.resource.data.clubId + '_' + request.auth.uid)
             && request.resource.data.status == 'PENDING'
             && request.resource.data.accessLevel == 0
           )
         );
-      allow update: if isVerified() && isValidId(membershipId) && (
-        isSuperAdmin()
-        || isClubAdmin(resource.data.clubId)
-        || (
-          isClubStaffOrInstructor(resource.data.clubId)
-          && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['accessLevel', 'status', 'uid', 'clubId'])
-        )
-        || (
-          resource.data.uid == request.auth.uid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'firstName', 'lastName', 'phone', 'photoURL', 'medicalNotes', 'gender', 'isSkipper', 'lastUpdate'])
-        )
-      );
+      allow update: if isVerified() && isValidId(membershipId)
+        && isValidMembershipWrite(request.resource.data)
+        && (
+          isSuperAdmin()
+          || (
+            request.resource.data.uid == resource.data.uid
+            && request.resource.data.clubId == resource.data.clubId
+            && (
+              isClubAdmin(resource.data.clubId)
+              || (
+                isClubStaffOrInstructor(resource.data.clubId)
+                && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['accessLevel', 'status', 'uid', 'clubId'])
+              )
+              || (
+                resource.data.uid == request.auth.uid
+                && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['displayName', 'firstName', 'lastName', 'phone', 'photoURL', 'medicalNotes', 'gender', 'isSkipper', 'lastUpdate'])
+              )
+            )
+          )
+        );
       allow delete: if isVerified() && isValidId(membershipId) && (isSuperAdmin() || isClubAdmin(resource.data.clubId));
     }
 
     match /clubs/{clubId} {
-      allow read: if isVerified();
-      allow create, update: if isVerified() && isValidId(clubId) && (isSuperAdmin() || isClubAdmin(clubId));
+      allow get: if isVerified() && isValidId(clubId) && (
+        isSuperAdmin()
+        || isAnyApprovedStaff()
+        || clubId == 'shared_locations_catalog'
+        || exists(/databases/$(database)/documents/memberships/$(clubId + '_' + request.auth.uid))
+      );
+      allow list: if isSuperAdmin() || isAnyApprovedStaff();
+      allow create, update: if isVerified() && isValidId(clubId) && (
+        isSuperAdmin()
+        || isClubAdmin(clubId)
+        || (clubId == 'shared_locations_catalog' && isAnyApprovedStaff())
+      );
       allow delete: if isSuperAdmin();
     }
 
     match /invites/{inviteId} {
-      allow read: if isVerified();
-      allow create: if isVerified() && isValidId(inviteId) && (isSuperAdmin() || isClubAdmin(request.resource.data.clubId));
+      allow get: if isVerified() && isValidId(inviteId) && (
+        isSuperAdmin() || isClubAdmin(resource.data.clubId) || resource.data.isActive == true
+      );
+      allow list: if isVerified() && (isSuperAdmin() || isClubAdmin(resource.data.clubId));
+      allow create: if isVerified() && isValidId(inviteId)
+        && inviteId == request.resource.data.token
+        && request.resource.data.clubId is string
+        && (isSuperAdmin() || (isClubAdmin(request.resource.data.clubId) && request.resource.data.createdBy == request.auth.uid));
       allow update: if isVerified() && isValidId(inviteId) && (
         isSuperAdmin()
-        || isClubAdmin(resource.data.clubId)
+        || (isClubAdmin(resource.data.clubId) && request.resource.data.clubId == resource.data.clubId)
         || (
           resource.data.isActive == true
+          && (resource.data.maxUses == null || resource.data.maxUses == 0 || resource.data.usageCount < resource.data.maxUses)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['usageCount'])
+          && request.resource.data.usageCount is int
           && request.resource.data.usageCount == resource.data.usageCount + 1
         )
       );
@@ -146,16 +227,22 @@ service cloud.firestore {
     match /notifications/{notificationId} {
       allow read: if isVerified() && (isSuperAdmin() || isClubStaffOrInstructor(resource.data.clubId));
       allow create: if isVerified() && isValidId(notificationId)
+        && request.resource.data.keys().hasAll(['clubId', 'message', 'senderId'])
+        && request.resource.data.clubId is string && request.resource.data.clubId.size() <= 80
         && request.resource.data.senderId == request.auth.uid
         && request.resource.data.message is string
-        && request.resource.data.message.size() <= 500;
+        && request.resource.data.message.size() <= 500
+        && (
+          isSuperAdmin()
+          || isClubStaffOrInstructor(request.resource.data.clubId)
+          || exists(/databases/$(database)/documents/memberships/$(request.resource.data.clubId + '_' + request.auth.uid))
+        );
       allow update, delete: if isVerified() && (isSuperAdmin() || isClubAdmin(resource.data.clubId));
     }
 
     match /polls_events/{pollDocId} {
-      allow read: if isAnyApprovedStaff();
-      allow delete, update: if isAnyApprovedStaff();
-      allow create: if false;
+      allow read, delete: if isAnyApprovedStaff();
+      allow create, update: if false;
     }
 
     match /poll_votes/{voteDocId} {
@@ -164,7 +251,20 @@ service cloud.firestore {
     }
 
     match /whatsapp_members/{memberDocId} {
-      allow read, create, update: if isAnyApprovedStaff();
+      allow read: if isAnyApprovedStaff();
+      allow create: if isAnyApprovedStaff()
+        && isValidId(memberDocId)
+        && isValidWhatsAppMember(request.resource.data)
+        && (!('clubId' in request.resource.data) || request.resource.data.clubId == null || isClubStaffOrInstructor(request.resource.data.clubId));
+      allow update: if isAnyApprovedStaff()
+        && isValidId(memberDocId)
+        && isValidWhatsAppMember(request.resource.data)
+        && (
+          !('clubId' in request.resource.data)
+          || request.resource.data.clubId == null
+          || (('clubId' in resource.data) && resource.data.clubId == request.resource.data.clubId)
+          || isClubStaffOrInstructor(request.resource.data.clubId)
+        );
       allow delete: if isSuperAdmin();
     }
 
@@ -174,9 +274,28 @@ service cloud.firestore {
 
     match /staff_index/{uid} {
       allow get: if isVerified() && isValidId(uid) && (request.auth.uid == uid || isSuperAdmin());
-      allow create, update: if isVerified() && isValidId(uid) && (
-        isSuperAdmin() || (request.resource.data.clubId is string && isClubAdmin(request.resource.data.clubId))
-      );
+      allow create: if isVerified() && isValidId(uid)
+        && request.resource.data.keys().hasAll(['uid', 'clubId', 'active'])
+        && request.resource.data.keys().hasOnly(['uid', 'clubId', 'active', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.active is bool
+        && (
+          isSuperAdmin()
+          || (request.resource.data.clubId is string && isClubAdmin(request.resource.data.clubId))
+        );
+      allow update: if isVerified() && isValidId(uid)
+        && request.resource.data.keys().hasAll(['uid', 'clubId', 'active'])
+        && request.resource.data.keys().hasOnly(['uid', 'clubId', 'active', 'updatedAt'])
+        && request.resource.data.uid == uid
+        && request.resource.data.active is bool
+        && (
+          isSuperAdmin()
+          || (
+            request.resource.data.clubId is string
+            && isClubAdmin(resource.data.clubId)
+            && isClubAdmin(request.resource.data.clubId)
+          )
+        );
       allow list, delete: if isSuperAdmin();
     }
 
@@ -187,15 +306,28 @@ service cloud.firestore {
         || resource.data.grantedByUid == request.auth.uid
         || isSuperAdmin()
       );
-      allow create, update: if isVerified() && isValidId(grantId) && (
+      allow create: if isVerified() && isValidId(grantId) && (
         isSuperAdmin()
         || (
           request.resource.data.grantedByUid == request.auth.uid
           && request.resource.data.tier is int
           && request.resource.data.tier >= 0
-          && request.resource.data.tier < 5
+          && request.resource.data.tier <= 3
           && request.resource.data.scope.type == 'CLUB'
+          && request.resource.data.scope.clubId is string
           && isClubAdmin(request.resource.data.scope.clubId)
+        )
+      );
+      allow update: if isVerified() && isValidId(grantId) && (
+        isSuperAdmin()
+        || (
+          resource.data.scope.type == 'CLUB'
+          && isClubAdmin(resource.data.scope.clubId)
+          && request.resource.data.scope == resource.data.scope
+          && request.resource.data.uid == resource.data.uid
+          && request.resource.data.tier is int
+          && request.resource.data.tier >= 0
+          && request.resource.data.tier <= 3
         )
       );
       allow delete: if isSuperAdmin();
@@ -203,7 +335,11 @@ service cloud.firestore {
 
     match /permission_audit_logs/{logId} {
       allow read: if isSuperAdmin();
-      allow create: if isVerified() && isValidId(logId) && request.resource.data.actorUid == request.auth.uid;
+      allow create: if isAnyApprovedStaff()
+        && isValidId(logId)
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.action is string
+        && request.resource.data.action.size() <= 80;
       allow update, delete: if false;
     }
 
@@ -216,7 +352,18 @@ service cloud.firestore {
         && request.resource.data.createdBy == request.auth.uid
         && isClubStaffOrInstructor(request.resource.data.clubId)
         && isValidSharedPairing(request.resource.data);
-      allow update, delete: if isSuperAdmin() || (isVerified() && isValidId(shareId) && resource.data.createdBy == request.auth.uid);
+      allow update: if false;
+      allow delete: if isSuperAdmin() || (
+        isVerified() && isValidId(shareId)
+        && (resource.data.createdBy == request.auth.uid || isClubAdmin(resource.data.clubId))
+      );
+    }
+
+    match /club_sessions/{clubId} {
+      allow get, list: if isVerified() && isValidId(clubId) && isClubStaffOrInstructor(clubId);
+      allow create, update: if isVerified() && isValidId(clubId) && isClubStaffOrInstructor(clubId)
+        && isValidClubSession(request.resource.data, clubId);
+      allow delete: if isSuperAdmin() || isClubAdmin(clubId);
     }
 
     match /{document=**} {

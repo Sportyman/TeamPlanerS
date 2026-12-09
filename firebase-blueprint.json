@@ -19,18 +19,18 @@
         "uid": { "type": "string", "maxLength": 160 },
         "firstName": { "type": "string", "maxLength": 60 },
         "lastName": { "type": "string", "maxLength": 60 },
-        "primaryPhone": { "type": "string", "maxLength": 32 },
+        "primaryPhone": { "type": "string", "maxLength": 50 },
         "contactEmail": { "type": "string", "maxLength": 160 },
         "gender": { "type": "string" },
         "isSkipper": { "type": "boolean" },
-        "medicalNotes": { "type": "string", "maxLength": 1000 },
+        "medicalNotes": { "type": "string", "maxLength": 2000 },
         "photoURL": { "type": "string", "maxLength": 500 }
       },
       "required": ["uid", "firstName", "lastName", "primaryPhone", "gender"]
     },
     "ClubMembership": {
       "title": "ClubMembership",
-      "description": "Club-scoped participant or instructor membership record",
+      "description": "Club-scoped participant or instructor membership record (phone and medicalNotes visible only to same-club staff/instructors or owner)",
       "type": "object",
       "properties": {
         "uid": { "type": "string", "maxLength": 160 },
@@ -39,9 +39,9 @@
         "accessLevel": { "type": "number" },
         "status": { "type": "string" },
         "displayName": { "type": "string", "maxLength": 120 },
-        "phone": { "type": "string", "maxLength": 32 },
-        "notes": { "type": "string", "maxLength": 1000 },
-        "medicalNotes": { "type": "string", "maxLength": 1000 }
+        "phone": { "type": "string", "maxLength": 50 },
+        "notes": { "type": "string", "maxLength": 2000 },
+        "medicalNotes": { "type": "string", "maxLength": 2000 }
       },
       "required": ["uid", "clubId", "status"]
     },
@@ -58,10 +58,10 @@
     },
     "ClubInvite": {
       "title": "ClubInvite",
-      "description": "Time-bound and usage-capped club invite token",
+      "description": "Time-bound and usage-capped club invite token keyed directly by its unguessable token",
       "type": "object",
       "properties": {
-        "id": { "type": "string", "maxLength": 80 },
+        "id": { "type": "string", "maxLength": 128 },
         "clubId": { "type": "string", "maxLength": 80 },
         "token": { "type": "string", "maxLength": 128 },
         "usageCount": { "type": "number" },
@@ -91,7 +91,7 @@
     },
     "SharedPairing": {
       "title": "SharedPairing",
-      "description": "24-hour ephemeral sanitized boat pairing view with masked names",
+      "description": "Immutable ephemeral sanitized boat pairing view (max 14-day TTL) with masked names",
       "type": "object",
       "properties": {
         "clubId": { "type": "string", "maxLength": 80 },
@@ -101,16 +101,44 @@
         "createdBy": { "type": "string", "maxLength": 160 },
         "expiresAtMs": { "type": "number" }
       },
-      "required": ["clubId", "teams", "createdBy", "expiresAtMs"]
+      "required": ["clubId", "teams", "sanitizedForPublic", "createdBy", "expiresAtMs"]
+    },
+    "WhatsAppMember": {
+      "title": "WhatsAppMember",
+      "description": "Club-linked WhatsApp voter identity mapping with bounded contact and group arrays",
+      "type": "object",
+      "properties": {
+        "voterId": { "type": "string", "maxLength": 160 },
+        "pushName": { "type": "string", "maxLength": 120 },
+        "phone": { "type": "string", "maxLength": 50 },
+        "uid": { "type": "string", "maxLength": 160 },
+        "clubId": { "type": "string", "maxLength": 80 }
+      }
+    },
+    "ClubSession": {
+      "title": "ClubSession",
+      "description": "Synced live club session state (attendance, equipment inventory, and boat pairings)",
+      "type": "object",
+      "properties": {
+        "clubId": { "type": "string", "maxLength": 80 },
+        "inventory": { "type": "object" },
+        "presentPersonIds": { "type": "array" },
+        "teams": { "type": "array" },
+        "updatedAtMs": { "type": "number" },
+        "updatedByUid": { "type": "string", "maxLength": 160 }
+      },
+      "required": ["clubId", "inventory", "presentPersonIds", "teams", "updatedAtMs", "updatedByUid"]
     }
   },
   "firestore": {
-    "/config/global": { "schema": { "$ref": "#/entities/GlobalConfig" }, "description": "Global admin configuration" },
+    "/config/global": { "schema": { "$ref": "#/entities/GlobalConfig" }, "description": "Global admin configuration (SuperAdmin read-only)" },
     "/profiles/{uid}": { "schema": { "$ref": "#/entities/UserProfile" }, "description": "Private user profiles" },
     "/memberships/{membershipId}": { "schema": { "$ref": "#/entities/ClubMembership" }, "description": "Club-scoped memberships" },
     "/clubs/{clubId}": { "schema": { "$ref": "#/entities/Club" }, "description": "Clubs and shared locations catalog" },
-    "/invites/{inviteId}": { "schema": { "$ref": "#/entities/ClubInvite" }, "description": "Invite tokens" },
+    "/invites/{inviteId}": { "schema": { "$ref": "#/entities/ClubInvite" }, "description": "Invite tokens keyed by token" },
     "/access_grants/{grantId}": { "schema": { "$ref": "#/entities/AccessGrant" }, "description": "6-tier RBAC grants" },
-    "/shared_pairings/{shareId}": { "schema": { "$ref": "#/entities/SharedPairing" }, "description": "Ephemeral 24h share links" }
+    "/shared_pairings/{shareId}": { "schema": { "$ref": "#/entities/SharedPairing" }, "description": "Immutable ephemeral share links" },
+    "/whatsapp_members/{memberDocId}": { "schema": { "$ref": "#/entities/WhatsAppMember" }, "description": "WhatsApp contact to club member mappings" },
+    "/club_sessions/{clubId}": { "schema": { "$ref": "#/entities/ClubSession" }, "description": "Active multi-device club session state" }
   }
 }

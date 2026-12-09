@@ -3,6 +3,7 @@ import { ResolvedPollSummary } from '../../types/whatsapp';
 interface SyncedPollRecord {
   pollId: string;
   autoIds: string[];
+  lastSig?: string;
 }
 
 const STORAGE_PREFIX = 'teamplaner_poll_sync_v1_';
@@ -60,17 +61,23 @@ export const buildPollSyncSignature = (
 export const recordSyncedPollAttendance = (
   clubId: string,
   pollId: string,
-  autoIds: string[]
+  autoIds: string[],
+  lastSig?: string
 ): void => {
-  writeSyncedRecord(clubId, { pollId, autoIds });
+  writeSyncedRecord(clubId, { pollId, autoIds, ...(lastSig ? { lastSig } : {}) });
 };
 
 export const reconcileInitialPollAttendance = (
   clubId: string,
   summary: ResolvedPollSummary,
-  currentPresentIds: string[]
+  currentPresentIds: string[],
+  pollSig?: string
 ): { nextIds: string[] | null; addedCount: number } => {
   const prev = readSyncedRecord(clubId);
+  if (pollSig && prev?.pollId === summary.poll.pollId && prev?.lastSig === pollSig) {
+    return { nextIds: null, addedCount: 0 };
+  }
+
   const prevAutoSet = new Set(prev?.autoIds || []);
   const decliningSet = new Set(
     Object.entries(summary.personStatusMap)
@@ -85,6 +92,7 @@ export const reconcileInitialPollAttendance = (
   writeSyncedRecord(clubId, {
     pollId: summary.poll.pollId,
     autoIds: summary.attendingPersonIds,
+    ...(pollSig ? { lastSig: pollSig } : {}),
   });
 
   if (arraysEqualAsSets(currentPresentIds, nextIds)) {

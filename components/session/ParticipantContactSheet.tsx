@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { HeartPulse, MessageCircle, Phone, ShieldAlert, X } from 'lucide-react';
+import { MessageCircle, Phone, ShieldAlert, X } from 'lucide-react';
 import { Person, getRoleLabel } from '../../types';
 import { WhatsAppAvatar } from '../whatsapp/WhatsAppAvatar';
 import { getRealMedicalNotes } from '../../services/session/attendanceGrouping';
@@ -115,11 +115,7 @@ export const ParticipantContactSheet: React.FC<ParticipantContactSheetProps> = (
         {canViewMedical && (
           <div className={`rounded-2xl border p-4 space-y-2 ${medical ? 'border-red-200 bg-red-50/75' : 'border-slate-200 bg-slate-50/80'}`}>
             <div className="flex items-center gap-2 text-xs font-bold text-slate-600">
-              {medical ? (
-                <ShieldAlert size={15} className="text-red-600" />
-              ) : (
-                <HeartPulse size={15} className="text-slate-400" />
-              )}
+              {medical && <ShieldAlert size={15} className="text-red-600" />}
               <span className={medical ? 'text-red-900' : ''}>צרכים רפואיים והערות מדריך</span>
             </div>
             <p className={`text-sm leading-relaxed whitespace-pre-wrap ${medical ? 'text-red-950 font-semibold' : 'text-slate-500'}`}>

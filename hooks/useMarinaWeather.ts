@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { fetchTelAvivMarinaWeather, MarinaWeatherSnapshot } from '../services/weather/marinaWeatherService';
 
-export const useMarinaWeather = () => {
+export const useMarinaWeather = (enabled = true) => {
   const [weather, setWeather] = useState<MarinaWeatherSnapshot | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(enabled);
   const [error, setError] = useState<string | null>(null);
   const [refreshNonce, setRefreshNonce] = useState(0);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     setIsLoading(true);
     setError(null);
@@ -28,7 +29,7 @@ export const useMarinaWeather = () => {
     return () => {
       cancelled = true;
     };
-  }, [refreshNonce]);
+  }, [refreshNonce, enabled]);
 
   const refresh = useCallback(() => setRefreshNonce((n) => n + 1), []);
 

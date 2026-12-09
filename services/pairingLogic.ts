@@ -1,21 +1,31 @@
 import { BoatDefinition, BoatInventory, DefaultBoatTypes, Person, Role, Team } from '../types';
 import {
   buildClusters,
-  groupSingleKayaksIntoPods,
-  hasAffinityWithTeam,
-  isClusterCompatible,
+  groupTeamsIntoWaterPods,
   PairingCluster,
   personRequiresDouble,
 } from './pairingHelpers';
+import { allocateMultiSeatBoat } from './pairing/multiSeatAllocator';
 
 const newId = () => Math.random().toString(36).slice(2, 11);
+
+const shuffleClusters = (arr: PairingCluster[]): PairingCluster[] => {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+};
 
 export const generateSmartPairings = (
   people: Person[],
   inventory: BoatInventory,
-  boatDefinitions: BoatDefinition[]
+  boatDefinitions: BoatDefinition[],
+  options?: { randomize?: boolean }
 ): Team[] => {
   if (!people?.length || !boatDefinitions?.length) return [];
+  const randomize = Boolean(options?.randomize);
 
   const multiTeams: Team[] = [];
   const singleTeams: Team[] = [];
@@ -34,7 +44,7 @@ export const generateSmartPairings = (
 
   let allClusters = buildClusters(people);
 
-  // 1. PRIVATE boats first (will join single buddy pods so nobody goes out alone)
+  // 1. PRIVATE craft first (grouped later via groupTeamsIntoWaterPods so nobody goes out alone)
   const privateDef = sortedDefs.find((b) => b.id === DefaultBoatTypes.PRIVATE);
   if (privateDef && (currentInventory[privateDef.id] || 0) > 0) {
     const remaining: PairingCluster[] = [];
@@ -48,138 +58,100 @@ export const generateSmartPairings = (
     allClusters = remaining;
   }
 
-  const captainClusters = allClusters.filter((c) => c.hasVolunteer).sort((a, b) => b.totalRank - a.totalRank);
-  const passengerClusters = allClusters.filter((c) => !c.hasVolunteer).sort((a, b) => {
-    const aDouble = a.size > 1 || a.members.some(personRequiresDouble) ? 0 : 1;
-    const bDouble = b.size > 1 || b.members.some(personRequiresDouble) ? 0 : 1;
-    return aDouble !== bDouble ? aDouble - bDouble : a.totalRank - b.totalRank;
-  });
+  const rawCaptains = allClusters.filter((c) => c.hasVolunteer);
+  const captainClusters = randomize
+    ? shuffleClusters(rawCaptains)
+    : rawCaptains.sort((a, b) => b.totalRank - a.totalRank);
 
-  // 2. Multi-seat boats (DOUBLE in kayak mode strictly for participants configured for DOUBLE + Volunteer/Instructor)
+  const isExplicitDoubleCluster = (c: PairingCluster) => c.size > 1 || c.members.some(personRequiresDouble);
+  const rawPassengers = allClusters.filter((c) => !c.hasVolunteer);
+  const passengerClusters = randomize
+    ? [...shuffleClusters(rawPassengers.filter(isExplicitDoubleCluster)), ...shuffleClusters(rawPassengers.filter((c) => !isExplicitDoubleCluster(c)))]
+    : rawPassengers.sort((a, b) => {
+        const aDouble = isExplicitDoubleCluster(a) ? 0 : 1;
+        const bDouble = isExplicitDoubleCluster(b) ? 0 : 1;
+        return aDouble !== bDouble ? aDouble - bDouble : a.totalRank - b.totalRank;
+      });
+
+  const fillMultiBoat = (boatDef: BoatDefinition, strictExplicitDoubles: boolean): boolean => {
+    const team = allocateMultiSeatBoat({
+      boatDef,
+      availableCount: currentInventory[boatDef.id] || 0,
+      strictExplicitDoubles,
+      captainClusters,
+      passengerClusters,
+      createId: newId,
+      randomize,
+    });
+    if (!team) return false;
+    multiTeams.push(team);
+    useBoat(boatDef.id);
+    return true;
+  };
+
+  // 2. Multi-seat boats (prioritizing explicit doubles in kayak mode so singles remain free for single paddlers)
   for (const boatDef of sortedDefs.filter((b) => b.capacity > 1)) {
-    let availableCount = currentInventory[boatDef.id] || 0;
-    const reqSkippers = boatDef.minSkippers || 0;
-    const isKayakDouble = boatDef.capacity === 2 && reqSkippers === 0;
-    const isExplicitDouble = (c: PairingCluster) =>
-      c.size > 1 || c.members.some(personRequiresDouble);
-
-    while (availableCount > 0) {
-      const teamMembers: Person[] = [];
-      let remainingCap = boatDef.capacity;
-      let skipperCount = 0;
-
-      const pickCaptainIdx = (): number => {
-        if (reqSkippers > 0) {
-          const skipIdx = captainClusters.findIndex((c) => c.size <= remainingCap && c.skipperCount > 0 && !c.prefersSingle);
-          if (skipIdx !== -1) return skipIdx;
-          const skipAny = captainClusters.findIndex((c) => c.size <= remainingCap && c.skipperCount > 0);
-          if (skipAny !== -1) return skipAny;
-        }
-        if (isKayakDouble) {
-          const volIdx = captainClusters.findIndex((c) =>
-            c.size <= remainingCap &&
-            !c.prefersSingle &&
-            passengerClusters.some((p) => p.size <= remainingCap - c.size && isExplicitDouble(p) && isClusterCompatible(p, c.members))
-          );
-          if (volIdx !== -1) return volIdx;
-          return captainClusters.findIndex((c) => c.size <= remainingCap && isExplicitDouble(c));
-        }
-        const nonSingle = captainClusters.findIndex((c) => c.size <= remainingCap && !c.prefersSingle);
-        if (nonSingle !== -1) return nonSingle;
-        return passengerClusters.length > 0 ? captainClusters.findIndex((c) => c.size <= remainingCap) : -1;
-      };
-
-      const capIdx = pickCaptainIdx();
-      if (capIdx !== -1) {
-        const cap = captainClusters.splice(capIdx, 1)[0];
-        teamMembers.push(...cap.members);
-        remainingCap -= cap.size;
-        skipperCount += cap.skipperCount;
-      } else if (!isKayakDouble && passengerClusters.some((c) => c.size <= remainingCap)) {
-        const bestPassIdx = passengerClusters.reduce((best, c, idx, arr) =>
-          c.size <= remainingCap && (best === -1 || c.totalRank > arr[best].totalRank) ? idx : best, -1);
-        if (bestPassIdx === -1) break;
-        const pass = passengerClusters.splice(bestPassIdx, 1)[0];
-        teamMembers.push(...pass.members);
-        remainingCap -= pass.size;
-      } else if (isKayakDouble && passengerClusters.some((c) => c.size > 1 && c.size <= remainingCap)) {
-        const expIdx = passengerClusters.findIndex((c) => c.size > 1 && c.size <= remainingCap);
-        const pass = passengerClusters.splice(expIdx, 1)[0];
-        teamMembers.push(...pass.members);
-        remainingCap -= pass.size;
-      } else {
-        break;
-      }
-
-      while (remainingCap > 0) {
-        const passFilter = (c: PairingCluster) =>
-          c.size <= remainingCap && isClusterCompatible(c, teamMembers) && (!isKayakDouble || isExplicitDouble(c));
-        let passIdx = passengerClusters.findIndex((c) => passFilter(c) && hasAffinityWithTeam(c, teamMembers));
-        if (passIdx === -1) passIdx = passengerClusters.findIndex((c) => passFilter(c) && !c.prefersSingle);
-        if (passIdx === -1 && !isKayakDouble) passIdx = passengerClusters.findIndex(passFilter);
-
-        if (passIdx !== -1) {
-          const pass = passengerClusters.splice(passIdx, 1)[0];
-          teamMembers.push(...pass.members);
-          remainingCap -= pass.size;
-          skipperCount += pass.skipperCount;
-          continue;
-        }
-
-        const needSkip = reqSkippers > 0 && skipperCount < reqSkippers;
-        let extraIdx = needSkip ? captainClusters.findIndex((c) => c.size <= remainingCap && c.skipperCount > 0 && isClusterCompatible(c, teamMembers)) : -1;
-        if (extraIdx === -1 && !isKayakDouble) extraIdx = captainClusters.findIndex((c) => c.size <= remainingCap && !c.prefersSingle && isClusterCompatible(c, teamMembers));
-        if (extraIdx === -1 && isKayakDouble) {
-          extraIdx = captainClusters.findIndex((c) => c.size <= remainingCap && isExplicitDouble(c) && isClusterCompatible(c, teamMembers));
-        }
-        if (extraIdx === -1 && teamMembers.length === 1 && !isKayakDouble) {
-          extraIdx = captainClusters.findIndex((c) => c.size <= remainingCap && isClusterCompatible(c, teamMembers));
-        }
-        if (extraIdx !== -1) {
-          const extra = captainClusters.splice(extraIdx, 1)[0];
-          teamMembers.push(...extra.members);
-          remainingCap -= extra.size;
-          skipperCount += extra.skipperCount;
-          continue;
-        }
-        break;
-      }
-
-      const warnings: string[] = [];
-      const hasVol = teamMembers.some((m) => m.role === Role.VOLUNTEER || m.role === Role.INSTRUCTOR);
-      if (!hasVol) warnings.push('צוות ללא מתנדב');
-      if (teamMembers.length === 1) warnings.push('חותר בודד בסירה זוגית');
-      if (reqSkippers > 0 && skipperCount < reqSkippers) warnings.push('חסר סקיפר בסירה');
-
-      multiTeams.push({ id: newId(), members: teamMembers, boatType: boatDef.id, boatCount: 1, warnings: warnings.length ? warnings : undefined });
-      useBoat(boatDef.id);
-      availableCount--;
-    }
+    while ((currentInventory[boatDef.id] || 0) > 0 && fillMultiBoat(boatDef, true)) { /* allocate */ }
   }
 
-  // 3. Single-seat boats grouped into safety buddy pairs/trios (never solo)
+  // 3. Single-seat boats (including mustPairWith clusters sharing a buddyGroup)
   const leftovers = [...captainClusters, ...passengerClusters];
+  let clusterPodSeq = 1;
   for (const boatDef of sortedDefs.filter((b) => b.capacity === 1 && b.id !== DefaultBoatTypes.PRIVATE)) {
-    let availableCount = currentInventory[boatDef.id] || 0;
-    while (availableCount > 0 && leftovers.length > 0) {
-      let idx = leftovers.findIndex((c) => c.size === 1 && c.prefersSingle);
+    while ((currentInventory[boatDef.id] || 0) > 0 && leftovers.length > 0) {
+      let idx = leftovers.findIndex(
+        (c) => (c.size === 1 ? c.prefersSingle : !c.members.some(personRequiresDouble)) &&
+          c.size <= (currentInventory[boatDef.id] || 0) &&
+          !c.members.some((m) => m.role === Role.UNASSIGNED)
+      );
       if (idx === -1) {
         idx = leftovers.findIndex(
-          (c) => c.size === 1 && !c.members.some((m) => m.role === Role.UNASSIGNED) && !personRequiresDouble(c.members[0])
+          (c) => c.size <= (currentInventory[boatDef.id] || 0) &&
+            !c.members.some((m) => m.role === Role.UNASSIGNED) &&
+            !c.members.some(personRequiresDouble)
         );
       }
       if (idx === -1) break;
 
       const cluster = leftovers.splice(idx, 1)[0];
-      const warnings: string[] = [];
-      if (cluster.totalRank <= 2 && !cluster.hasVolunteer && !boatDef.isStable) warnings.push('חותר מתחיל בקיאק יחיד');
-      singleTeams.push({ id: newId(), members: cluster.members, boatType: boatDef.id, boatCount: 1, warnings: warnings.length ? warnings : undefined });
-      useBoat(boatDef.id);
-      availableCount--;
+      const clusterTag = cluster.size >= 2 ? `cluster-pod-${clusterPodSeq++}` : undefined;
+      cluster.members.forEach((member) => {
+        const isBeginnerSingle = (member.rank || 0) <= 2 && member.role !== Role.VOLUNTEER && member.role !== Role.INSTRUCTOR && !boatDef.isStable;
+        singleTeams.push({
+          id: newId(),
+          members: [member],
+          boatType: boatDef.id,
+          boatCount: 1,
+          ...(clusterTag ? { buddyGroup: clusterTag } : {}),
+          warnings: isBeginnerSingle ? ['חותר מתחיל בקיאק יחיד'] : undefined,
+        });
+        useBoat(boatDef.id);
+      });
     }
   }
 
-  const groupedSingles = groupSingleKayaksIntoPods(singleTeams);
+  // 4. Fallback: if unused 2+ seat boats remain and compatible unassigned people remain, seat them instead of leaving idle inventory
+  if (leftovers.length > 0) {
+    captainClusters.length = 0;
+    passengerClusters.length = 0;
+    leftovers.forEach((c) => {
+      if (c.members.some((m) => m.role === Role.UNASSIGNED)) return;
+      if (c.hasVolunteer) captainClusters.push(c);
+      else passengerClusters.push(c);
+    });
+    const assignedInFallback = new Set<string>();
+    for (const boatDef of sortedDefs.filter((b) => b.capacity > 1)) {
+      while ((currentInventory[boatDef.id] || 0) > 0 && fillMultiBoat(boatDef, false)) {
+        const lastTeam = multiTeams[multiTeams.length - 1];
+        lastTeam?.members.forEach((m) => assignedInFallback.add(m.id));
+      }
+    }
+    for (let i = leftovers.length - 1; i >= 0; i--) {
+      if (leftovers[i].members.every((m) => assignedInFallback.has(m.id))) leftovers.splice(i, 1);
+    }
+  }
+
+  const groupedWaterTeams = groupTeamsIntoWaterPods(multiTeams, singleTeams, { randomize });
   const unassigned: Team[] = leftovers.flatMap((cluster) =>
     cluster.members.map((p) => ({
       id: newId(), members: [p], boatType: 'UNKNOWN', boatCount: 0,
@@ -188,10 +160,10 @@ export const generateSmartPairings = (
           ? 'טרם הוגדר תפקיד (חבר / מתנדב)'
           : personRequiresDouble(p)
           ? 'נדרש קיאק זוגי + מתנדב / מדריך'
-          : 'אין סירה פנויה (או התנגשות)',
+          : 'אין ציוד פנוי (או מגבלת התאמה)',
       ],
     }))
   );
 
-  return [...multiTeams, ...groupedSingles, ...unassigned];
+  return [...groupedWaterTeams, ...unassigned];
 };

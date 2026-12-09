@@ -78,9 +78,14 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
           {availableGroups.length > 0 ? (
             <GroupLinkSelect groups={availableGroups} onLink={onLinkGroup} />
           ) : (
-            <p className="text-xs text-amber-800">
-              לא נמצאו עדיין קבוצות זמינות מהבוט. הפעל את הבוט ולחץ על ״סנכרן נתונים״ למעלה.
-            </p>
+            <div className="flex items-center justify-between gap-3 flex-wrap">
+              <p className="text-xs text-amber-800">
+                לא נמצאו עדיין קבוצות זמינות מהבוט. הפעל את הבוט ולחץ על ״בדוק שוב״.
+              </p>
+              <button type="button" onClick={onRetry} className="px-3 py-1.5 rounded-lg border border-amber-300 bg-white text-xs font-bold text-amber-900 hover:bg-amber-100 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+                <RefreshCw size={13} /> <span>בדוק שוב</span>
+              </button>
+            </div>
           )}
         </div>
       </div>
@@ -88,14 +93,28 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
   }
 
   const hiddenCount = pollManage?.hiddenPolls.length || 0;
+  const unmatchedCount = pollManage?.unmatchedPolls.length || 0;
   return (
     <div className="space-y-3">
-      <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2.5 text-sm text-slate-600 min-w-0 flex-1">
-          <MessageSquare size={18} className="text-slate-400 shrink-0" />
-          <span className="min-w-0 break-words">אין כרגע סקרים מוצגים ({linkedGroups.join(', ')}).</span>
+      <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/70 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div className="flex items-start gap-2.5 text-sm text-slate-600 min-w-0 flex-1">
+          <MessageSquare size={18} className="text-slate-400 shrink-0 mt-0.5" />
+          <div className="min-w-0 space-y-0.5">
+            <div className="leading-relaxed">אין כרגע סקרים מוצגים ({linkedGroups.join(', ')}).</div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              אם נפתח סקר חדש בוואטסאפ, לחץ על ״בדוק סקרים חדשים״. אם גם אז הוא לא מופיע, בדוק שבוט הוואטסאפ מחובר ופעיל.
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap shrink-0">
+          <button type="button" onClick={onRetry} className="px-3 py-1.5 rounded-lg border border-brand-200 bg-brand-50 text-xs font-bold text-brand-800 hover:bg-brand-100 flex items-center gap-1.5 whitespace-nowrap">
+            <RefreshCw size={13} /> <span>בדוק סקרים חדשים</span>
+          </button>
+          {unmatchedCount > 0 && (
+            <button type="button" onClick={onOpenManage} className="px-3 py-1.5 rounded-lg border border-amber-200 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 flex items-center gap-1.5 whitespace-nowrap">
+              <MessageSquare size={13} /> <span>סקרים מקבוצות אחרות ({unmatchedCount})</span>
+            </button>
+          )}
           {hiddenCount > 0 && (
             <button type="button" onClick={onOpenManage} className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 whitespace-nowrap">
               <Archive size={13} /> <span>ארכיון ({hiddenCount})</span>

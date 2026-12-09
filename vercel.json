@@ -18,7 +18,7 @@
   ],
   "rewrites": [
     {
-      "source": "/(.*)",
+      "source": "/((?!api/|assets/|sw\\.js|workbox-|manifest\\.webmanifest|.*\\.[a-zA-Z0-9]{1,8}$).*)",
       "destination": "/index.html"
     }
   ]

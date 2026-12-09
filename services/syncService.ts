@@ -5,10 +5,16 @@ import { Person, ClubID, MembershipStatus, Role, AccessLevel, Gender } from '../
 import { fetchCloudClubsCatalog, syncStrandedLocalClubsToCloud } from './auth/superAdminService';
 import { fetchGlobalLocations } from './scheduleService';
 import { hydratePeopleFromMemberships } from './membershipHydration';
+import { clearCrossClubEnrichmentCache, enrichPeopleAcrossClubs } from './crossClubEnrichmentService';
 import { resolveEffectiveClubAccess } from './auth/rbacService';
 import { recordClubAttendance } from './clubAttendanceService';
 import { addLog, downloadSystemLogs, registerTelemetryProvider } from './logging/systemLogger';
 import { withTimeout } from './firestoreTimeout';
+import {
+  acquireManagedSubscription,
+  hasHydratedClubSubscription,
+  markClubSubscriptionHydrated,
+} from './clubSubscriptionManager';
 
 export { addLog, downloadSystemLogs, recordClubAttendance };
 
@@ -44,27 +50,35 @@ const getHydrateOptions = (clubId: ClubID) => {
 };
 
 export const subscribeToClubData = (clubId: ClubID): Unsubscribe => {
-    const { setPeople, setSyncStatus, setInitialLoading } = useAppStore.getState();
-    addLog(`Starting reactive subscription for club: ${clubId}`, 'SYNC');
-    setSyncStatus('SYNCING');
-    setInitialLoading(true);
-    const membershipsQuery = query(collection(db, 'memberships'), where('clubId', '==', clubId), where('status', '==', MembershipStatus.ACTIVE));
-    return onSnapshot(membershipsQuery, async (snapshot) => {
-        const peopleList = await hydratePeopleFromMemberships(snapshot.docs.map(d => d.data()), getHydrateOptions(clubId));
-        setPeople(peopleList);
-        setSyncStatus('SYNCED');
-        setInitialLoading(false);
-        const missingPhone = peopleList.filter((p) => !p.phone).length;
-        const unassigned = peopleList.filter((p) => p.role === Role.UNASSIGNED).length;
-        addLog(`Synced ${peopleList.length} participants for ${clubId}`, 'SYNC', {
-            rawDocs: snapshot.size,
-            missingPhone,
-            unassigned,
+    const uid = auth.currentUser?.uid || 'anon';
+    const subKey = `club-data:${uid}:${clubId}`;
+    return acquireManagedSubscription(subKey, () => {
+        const { setPeople, setSyncStatus, setInitialLoading } = useAppStore.getState();
+        const alreadyHydrated = hasHydratedClubSubscription(subKey);
+        addLog(`Starting reactive subscription for club: ${clubId}`, 'SYNC');
+        setSyncStatus('SYNCING');
+        if (!alreadyHydrated) setInitialLoading(true);
+        const membershipsQuery = query(collection(db, 'memberships'), where('clubId', '==', clubId), where('status', '==', MembershipStatus.ACTIVE));
+        return onSnapshot(membershipsQuery, async (snapshot) => {
+            const opts = getHydrateOptions(clubId);
+            const rawPeople = await hydratePeopleFromMemberships(snapshot.docs.map(d => d.data()), opts);
+            const peopleList = await enrichPeopleAcrossClubs(clubId, rawPeople, opts.includeSensitive).catch(() => rawPeople);
+            markClubSubscriptionHydrated(subKey);
+            setPeople(peopleList);
+            setSyncStatus('SYNCED');
+            setInitialLoading(false);
+            const missingPhone = peopleList.filter((p) => !p.phone).length;
+            const unassigned = peopleList.filter((p) => p.role === Role.UNASSIGNED).length;
+            addLog(`Synced ${peopleList.length} participants for ${clubId}`, 'SYNC', {
+                rawDocs: snapshot.size,
+                missingPhone,
+                unassigned,
+            });
+        }, (err) => {
+            addLog(`Subscription error (${clubId}): ${err}`, 'ERROR');
+            setSyncStatus('OFFLINE');
+            setInitialLoading(false);
         });
-    }, (err) => {
-        addLog(`Subscription error (${clubId}): ${err}`, 'ERROR');
-        setSyncStatus('OFFLINE');
-        setInitialLoading(false);
     });
 };
 
@@ -77,9 +91,12 @@ export const forceFullSync = async (uid?: string, clubId?: ClubID | null): Promi
         if (uid) await store.loadUserResources(uid);
         let syncedCount = 0;
         if (clubId) {
+            clearCrossClubEnrichmentCache();
             const q = query(collection(db, 'memberships'), where('clubId', '==', clubId), where('status', '==', MembershipStatus.ACTIVE));
             const snap = await getDocsFromServer(q).catch(() => getDocs(q));
-            const peopleList = await hydratePeopleFromMemberships(snap.docs.map(d => d.data()), getHydrateOptions(clubId));
+            const opts = getHydrateOptions(clubId);
+            const rawPeople = await hydratePeopleFromMemberships(snap.docs.map(d => d.data()), opts);
+            const peopleList = await enrichPeopleAcrossClubs(clubId, rawPeople, opts.includeSensitive).catch(() => rawPeople);
             store.setPeople(peopleList);
             syncedCount = peopleList.length;
         }
@@ -115,6 +132,7 @@ export const addPersonToClubCloud = async (clubId: ClubID, person: Person) => {
         if (person.genderConstraint) payload.genderConstraint = person.genderConstraint;
         if (person.roleUpdatedAt) payload.roleUpdatedAt = person.roleUpdatedAt;
         await setDoc(docRef, payload, { merge: true });
+        clearCrossClubEnrichmentCache(clubId);
         addLog(`Person ${person.name} (${person.id}) synced to club ${clubId}`, 'SYNC', { role: person.role });
     } catch (error) {
         addLog(`Failed to sync person to club cloud: ${error}`, 'ERROR');

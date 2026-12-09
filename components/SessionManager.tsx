@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useAppStore } from '../store';
 import { BoatInventory } from '../types';
 import { AlertTriangle, RotateCcw } from 'lucide-react';
@@ -23,7 +23,7 @@ import { confirmAction } from '../store/useConfirmStore';
 export const SessionManager: React.FC = () => {
   const {
     activeClub, clubs, sessions, people, toggleAttendance, setBulkAttendance,
-    updateInventory, runPairing, resetSession, clubSettings, pairingDirty, isInitialLoading, _hasHydrated,
+    updateInventory, runPairing, resetSession, clubSettings, pairingDirtyByClub, isInitialLoading, _hasHydrated,
   } = useAppStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -32,8 +32,12 @@ export const SessionManager: React.FC = () => {
   const { isStaff } = usePermissions();
 
   const currentSession = activeClub ? sessions[activeClub] : undefined;
+  const manualStorageKey = activeClub ? `etgarim_manual_inv_${activeClub}` : '';
+  const readManualFlag = (key: string) => { try { return Boolean(key && localStorage.getItem(key) === '1'); } catch { return false; } };
+  const writeManualFlag = (key: string, val: boolean) => { try { if (key) val ? localStorage.setItem(key, '1') : localStorage.removeItem(key); } catch {} };
+
   const [localInventory, setLocalInventory] = useState<BoatInventory>(currentSession?.inventory || {});
-  const [hasManualInventoryEdit, setHasManualInventoryEdit] = useState(false);
+  const [hasManualInventoryEdit, setHasManualInventoryEdit] = useState<boolean>(() => readManualFlag(manualStorageKey));
 
   const currentClubObj = activeClub ? clubs.find((c) => c.id === activeClub) : undefined;
   const currentClubLabel = currentClubObj?.label || '';
@@ -55,7 +59,22 @@ export const SessionManager: React.FC = () => {
     [presentPeople]
   );
 
-  useEffect(() => { setHasManualInventoryEdit(false); }, [presentSignature, activeClub]);
+  const prevClubRef = useRef<string | null>(activeClub);
+  const prevSigRef = useRef<string>(presentSignature);
+  useEffect(() => {
+    const clubChanged = prevClubRef.current !== activeClub;
+    const sigChanged = prevSigRef.current !== presentSignature;
+    prevClubRef.current = activeClub;
+    prevSigRef.current = presentSignature;
+    if (clubChanged) {
+      const nextManual = readManualFlag(manualStorageKey);
+      setHasManualInventoryEdit(nextManual);
+      setLocalInventory(currentSession?.inventory || {});
+    } else if (sigChanged) {
+      writeManualFlag(manualStorageKey, false);
+      setHasManualInventoryEdit(false);
+    }
+  }, [presentSignature, activeClub, manualStorageKey, currentSession?.inventory]);
   useEffect(() => {
     if (!currentSession || hasManualInventoryEdit || presentPeople.length === 0 || boatDefinitions.length === 0) return;
     setLocalInventory(calculateSessionBoatRecommendation(presentPeople, boatDefinitions, currentSession.inventory).recommendedInventory);
@@ -102,7 +121,7 @@ export const SessionManager: React.FC = () => {
       confirmLabel: 'אפס אימון',
       tone: 'danger',
     });
-    if (ok) { resetSession(); setHasManualInventoryEdit(false); handleStepChange(1); }
+    if (ok) { writeManualFlag(manualStorageKey, false); resetSession(); setHasManualInventoryEdit(false); handleStepChange(1); }
   };
 
   const handleRemixPrompt = async () => {
@@ -134,7 +153,7 @@ export const SessionManager: React.FC = () => {
         <StepIndicator currentStep={step} onStepClick={handleStepChange} isStep2Disabled={currentSession.presentPersonIds.length === 0} isStep3Disabled={currentSession.teams.length === 0} />
       </div>
 
-      {step === 3 && pairingDirty && (
+      {step === 3 && Boolean(activeClub && pairingDirtyByClub?.[activeClub]) && (
         <div className="bg-amber-50 border border-amber-200 text-amber-950 p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3 print:hidden">
           <div className="flex items-center gap-3">
             <AlertTriangle size={20} className="text-amber-600 shrink-0" />
@@ -156,8 +175,19 @@ export const SessionManager: React.FC = () => {
         <InventorySelector
           clubLabel={currentClubLabel} boatDefinitions={boatDefinitions} localInventory={localInventory}
           allClubPeople={allClubPeople} presentPeople={presentPeople} hasManualEdit={hasManualInventoryEdit}
-          onInventoryChange={(id, val) => { setHasManualInventoryEdit(true); setLocalInventory((prev) => ({ ...prev, [id]: val })); }}
-          onApplyRecommendedInventory={(inv) => { setHasManualInventoryEdit(false); setLocalInventory(inv); }}
+          onInventoryChange={(id, val) => {
+            const next = { ...localInventory, [id]: val };
+            writeManualFlag(manualStorageKey, true);
+            setHasManualInventoryEdit(true);
+            setLocalInventory(next);
+            updateInventory(next);
+          }}
+          onApplyRecommendedInventory={(inv) => {
+            writeManualFlag(manualStorageKey, false);
+            setHasManualInventoryEdit(false);
+            setLocalInventory(inv);
+            updateInventory(inv);
+          }}
           onToggleParticipant={toggleAttendance} onUpdateParticipantRole={updateMemberRole}
           onBack={() => handleStepChange(1)} onStartPairing={startPairing}
         />
