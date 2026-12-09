@@ -83,13 +83,14 @@ export const usePollVotesSubscription = ({
         );
         if (changes.length > 0) {
           addLog(`Detected ${changes.length} real-time vote change(s) on ${selectedPollId}`, 'WA', { count: changes.length });
-          setVoteAlerts((prev) => [...changes, ...prev].slice(0, 25));
+          setVoteAlerts((prev) => [...changes, ...prev].slice(0, 100));
           setRecentChangedVoters((prev) => {
             const nextSet = new Set(prev);
             changes.forEach((c) => nextSet.add(c.voterId));
             return nextSet;
           });
-          changes.forEach((c) => {
+          if (changes.length === 1) {
+            const c = changes[0];
             const emitToast = (resolvedAlert: VoteChangeAlert) => {
               const newText = resolvedAlert.newOptions.length ? resolvedAlert.newOptions.join(', ') : 'ביטל הצבעה';
               onNotify(
@@ -106,7 +107,13 @@ export const usePollVotesSubscription = ({
             } else {
               emitToast(c);
             }
-          });
+          } else {
+            onNotify(
+              `זוהו ${changes.length} הצבעות חדשות בסקר — הנוכחות עודכנה`,
+              'INFO',
+              { to: `/app/whatsapp?pollId=${encodeURIComponent(selectedPollId)}`, label: 'פתח סקר' }
+            );
+          }
         }
         baselineVotesRef.current = new Map(latestList.map((v) => [v.voter, v]));
         setVotes(nextVotes);

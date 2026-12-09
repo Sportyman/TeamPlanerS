@@ -1,3 +1,3 @@
-export const APP_VERSION = '6.3.83';
+export const APP_VERSION = '6.3.85';
 export const LAST_COMMIT_MESSAGE =
-  'chore(security): clean temporary chat upload files safely while preserving logo and assets';
+  'fix(ui): remove redundant roster button from poll bar, keep refresh inline, and dim vote alerts after open/close';

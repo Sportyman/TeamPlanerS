@@ -39,16 +39,20 @@ export const mappingBelongsToClub = (
 
   const isManualLink = m.matchedBy === 'MANUAL' && Boolean(getMappingUidForClub(m, clubId));
   if (linkedGroupIds.length > 0 || linkedGroups.length > 0) {
-    const groups = (m.groups || []).map((g) => g.trim());
+    const groups = (m.groups || []).map((g) => g.trim()).filter(Boolean);
+    const memberHasJids = groups.some((g) => /@g\.us$/i.test(g));
     const inLinkedById = linkedGroupIds.length > 0 && groups.some((g) => linkedGroupIds.includes(g));
+    if (inLinkedById) return true;
+    if (linkedGroupIds.length > 0 && memberHasJids) return isManualLink;
+
     const inLinkedByName = groups.some((g) => {
       const gNorm = normalizeGroupKey(g);
       return linkedGroups.some((lg) => {
         const lgNorm = normalizeGroupKey(lg);
-        return Boolean(lgNorm) && (gNorm === lgNorm || gNorm.includes(lgNorm) || lgNorm.includes(gNorm));
+        return Boolean(lgNorm) && (gNorm === lgNorm || (!memberHasJids && (gNorm.includes(lgNorm) || lgNorm.includes(gNorm))));
       });
     });
-    if (inLinkedById || inLinkedByName) return true;
+    if (inLinkedByName) return true;
     if (Array.isArray(m.groups)) return isManualLink;
   }
 

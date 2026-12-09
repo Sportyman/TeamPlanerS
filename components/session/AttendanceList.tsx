@@ -129,6 +129,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
   const stats = {
     vols: displayPeople.filter((p) => presentIds.includes(p.id) && (p.role === Role.VOLUNTEER || p.role === Role.INSTRUCTOR)).length,
     mems: displayPeople.filter((p) => presentIds.includes(p.id) && p.role === Role.MEMBER).length,
+    guests: displayPeople.filter((p) => presentIds.includes(p.id) && p.role === Role.GUEST).length,
     skippers: displayPeople.filter((p) => presentIds.includes(p.id) && p.isSkipper).length,
   };
   const storedDefs = activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined;

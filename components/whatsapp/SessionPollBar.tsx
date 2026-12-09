@@ -6,7 +6,7 @@ import { VoterLinkModal } from './VoterLinkModal';
 import { WhatsAppRosterModal } from './WhatsAppRosterModal';
 import { PollManageModal } from './PollManageModal';
 import { SessionPollEmptyStates } from './SessionPollEmptyStates';
-import { Download, RefreshCw, UserCheck, Users } from 'lucide-react';
+import { Download, RefreshCw, UserCheck } from 'lucide-react';
 
 interface SessionPollBarProps {
   activeClub: ClubID;
@@ -91,31 +91,30 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
       <PollSelectorDropdown polls={polls} activePoll={activePoll} onSelectPoll={onSelectPoll} pollManage={pollManage} onOpenManage={openManageModal} />
 
       <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <button type="button" onClick={openRosterModal} className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap">
-          <Users size={14} /> <span>חברי וואטסאפ ({mappings.length})</span>
-        </button>
-        <button
-          type="button"
-          disabled={!hasPendingSync}
-          onClick={handleLoadClick}
-          title={hasPendingSync ? 'טען שינויי נוכחות מהסקר' : 'הנוכחות כבר מסונכרנת עם הסקר'}
-          className={hasPendingSync
-            ? 'px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors min-h-[36px] whitespace-nowrap'
-            : 'px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap cursor-default opacity-80'}
-        >
-          <Download size={14} /> <span>{hasPendingSync ? `טען מהסקר (${pendingSyncCount})` : 'טען מהסקר'}</span>
-        </button>
-        <button
-          type="button"
-          onClick={onRetry}
-          title="רענן נתוני סקר"
-          aria-label="רענן נתוני סקר"
-          className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center min-h-[36px] min-w-[36px] shrink-0 transition-colors"
-        >
-          <RefreshCw size={14} />
-        </button>
+        <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
+          <button
+            type="button"
+            disabled={!hasPendingSync}
+            onClick={handleLoadClick}
+            title={hasPendingSync ? 'טען שינויי נוכחות מהסקר' : 'הנוכחות כבר מסונכרנת עם הסקר'}
+            className={hasPendingSync
+              ? 'px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors min-h-[36px] whitespace-nowrap'
+              : 'px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap cursor-default opacity-80'}
+          >
+            <Download size={14} /> <span>{hasPendingSync ? `טען מהסקר (${pendingSyncCount})` : 'טען מהסקר'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onRetry}
+            title="רענן נתוני סקר"
+            aria-label="רענן נתוני סקר"
+            className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center min-h-[36px] min-w-[36px] shrink-0 transition-colors"
+          >
+            <RefreshCw size={14} />
+          </button>
+        </div>
         {counts.unmappedAttending > 0 && (
-          <button type="button" onClick={openLinkModal} className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap">
+          <button type="button" onClick={openLinkModal} className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap shrink-0">
             <UserCheck size={14} /> <span>זהה לא משויכים ({counts.unmappedAttending})</span>
           </button>
         )}
@@ -131,15 +130,6 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
           </div>
         </div>
       )}
-
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] sm:text-xs text-slate-600 border-t border-slate-100 pt-2.5 tabular-nums">
-        <span className="font-bold text-emerald-700 whitespace-nowrap">סה&quot;כ: {counts.totalAttending}</span>
-        <span aria-hidden="true">·</span><span className="whitespace-nowrap">מתנדבים: {counts.volunteers + counts.instructors}</span>
-        <span aria-hidden="true">·</span><span className="whitespace-nowrap">חברים: {counts.members}</span>
-        <span aria-hidden="true">·</span><span className="whitespace-nowrap">אורחים: {counts.guests}</span>
-        <span aria-hidden="true">·</span><span className="text-red-700 whitespace-nowrap">לא מגיעים: {counts.declining}</span>
-        {counts.unmappedAttending > 0 && (<><span aria-hidden="true">·</span><span className="font-semibold text-amber-800 whitespace-nowrap">ממתינים לזיהוי: {counts.unmappedAttending}</span></>)}
-      </div>
 
       {showLinkModal && <VoterLinkModal voters={summary.voters} people={people} onLink={onLinkVoter} onAddGuest={async (v, persist) => { await onAddGuest(v, persist); }} onClose={() => setShowLinkModal(false)} />}
       {showRosterModal && <WhatsAppRosterModal activeClub={activeClub} linkedGroups={linkedGroups} mappings={mappings} people={people} syncCandidates={syncCandidates} onConfirmCandidate={onConfirmCandidate} onImportEntries={onImportRoster} onUpdatePersonRole={onUpdatePersonRole} onClose={() => setShowRosterModal(false)} />}

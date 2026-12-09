@@ -5,7 +5,7 @@ import { AttendanceSortDropdown } from './AttendanceSortDropdown';
 export type SortType = 'ATTENDANCE' | 'ROLE' | 'NAME' | 'RANK';
 
 interface AttendanceToolbarProps {
-  stats: { vols: number; mems: number; skippers: number };
+  stats: { vols: number; mems: number; guests?: number; skippers: number };
   presentCount: number;
   totalCount: number;
   sortBy: SortType;
@@ -40,6 +40,7 @@ export const AttendanceToolbar: React.FC<AttendanceToolbarProps> = ({
         <span className="text-orange-700">מתנדבים: {stats.vols}</span>
         <span aria-hidden="true">·</span>
         <span className="text-sky-700">חברים: {stats.mems}</span>
+        {(stats.guests || 0) > 0 && (<><span aria-hidden="true">·</span><span className="text-violet-700">אורחים: {stats.guests}</span></>)}
         {showSkipper && stats.skippers > 0 && (<><span aria-hidden="true">·</span><span className="text-blue-700">מפקדי סירה: {stats.skippers}</span></>)}
         <span aria-hidden="true">·</span>
         <span className="text-slate-900">סה״כ מסומנים: {presentCount} / {totalCount}</span>

@@ -121,7 +121,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
             </button>
           )}
           <button type="button" onClick={onOpenRoster} className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 whitespace-nowrap">
-            <Users size={13} /> <span>חברי וואטסאפ ({mappings.length})</span>
+            <Users size={13} /> <span>ייבוא מוואטסאפ ({mappings.length})</span>
           </button>
           <Link to="/app/whatsapp" className="text-xs font-bold text-brand-700 hover:text-brand-800 flex items-center gap-1.5 whitespace-nowrap">
             <Settings2 size={14} /> <span>ניהול וואטסאפ</span>
