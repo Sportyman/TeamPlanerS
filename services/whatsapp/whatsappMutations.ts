@@ -143,9 +143,10 @@ export const importWhatsAppRosterToClub = async (
     const personId = `wa_${sanitizeDocId(mapping.voterId).slice(0, 48)}`;
     const person: Person = {
       id: personId, clubId, name, gender: Gender.MALE, role,
-      rank: role === Role.INSTRUCTOR ? 5 : role === Role.VOLUNTEER ? 4 : 2,
+      rank: role === Role.VOLUNTEER ? 4 : 5,
       isSkipper: Boolean(isSkipper || role === Role.INSTRUCTOR),
       phone, photoURL: mapping.profilePicUrl, tags: [],
+      needsManagerReview: true,
     };
     await addPersonToClubCloud(clubId, person);
     for (const aliasId of mapping.aliasVoterIds || [mapping.voterId]) {
@@ -162,8 +163,9 @@ export const importWhatsAppRosterToClub = async (
 export const createClubGuestFromVoter = async (params: { clubId: ClubID; voterId: string; displayName: string; phone?: string; profilePicUrl?: string; persistToClub: boolean; updatedBy?: string }): Promise<Person> => {
   const guestId = `guest_wa_${sanitizeDocId(params.voterId).slice(0, 40)}_${Date.now().toString().slice(-4)}`;
   const guest: Person = {
-    id: guestId, clubId: params.clubId, name: params.displayName, gender: Gender.MALE, role: Role.GUEST, rank: 2,
+    id: guestId, clubId: params.clubId, name: params.displayName, gender: Gender.MALE, role: Role.GUEST, rank: 5,
     phone: params.phone || '', photoURL: params.profilePicUrl, tags: ['אורח'],
+    ...(params.persistToClub ? { needsManagerReview: true } : {}),
   };
 
   if (params.persistToClub) {

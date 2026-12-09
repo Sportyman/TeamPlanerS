@@ -180,7 +180,7 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
     setSelectedPollId(topEntry.pollId);
   }, [relevantPolls, clubConfig.activePollId, selectedPollId, onNotify]);
 
-  const { votes, votesLoadedPollId, voteAlerts, setVoteAlerts, recentChangedVoters, setResolvedVotersRef } = usePollVotesSubscription({
+  const { votes, votesLoadedPollId, voteAlerts, recentChangedVoters, setResolvedVotersRef } = usePollVotesSubscription({
     userId, activeClub, selectedPollId, retryKey,
     keywordRules: clubConfig.keywordRules, mappings, people,
     onNotify, onError: handleVoteError,
@@ -188,7 +188,7 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
 
   return {
     polls, relevantPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig,
-    selectedPollId, setSelectedPollId, voteAlerts, setVoteAlerts, recentChangedVoters, isLoading, error,
+    selectedPollId, setSelectedPollId, voteAlerts, recentChangedVoters, isLoading, error,
     groupCatalog, effectiveLinkedGroupIds, linkedGroupItems,
     retry: triggerServerRefresh, setResolvedVotersRef,
   };

@@ -116,7 +116,7 @@ export const VoteAlertsBanner: React.FC<VoteAlertsBannerProps> = ({
             {hasUnseen && <span className="absolute -top-1 -right-1 w-2 h-2 rounded-full bg-amber-500" aria-hidden="true" />}
           </span>
           <span className="truncate">
-            עדכוני הצבעה חיים ({alerts.length})
+            הצבעות חדשות ועדכונים ({alerts.length})
             {importantAlerts.length > 0 && (
               <span className={`${hasUnseen ? 'text-rose-700 font-extrabold' : 'text-slate-500 font-semibold'} mr-1.5`}>
                 · {importantAlerts.length} שינויים/ביטולים

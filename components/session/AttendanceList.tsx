@@ -15,8 +15,10 @@ import { UnmatchedPollsNotice } from '../whatsapp/UnmatchedPollsNotice';
 import { AttendanceCategorySection } from './AttendanceCategorySection';
 import { AttendanceToolbar, SortType } from './AttendanceToolbar';
 import { ParticipantContactSheet } from './ParticipantContactSheet';
+import { QuickReviewModal } from './QuickReviewModal';
 import { getClubCapabilities } from '../../services/clubCapabilitiesService';
 import { getDefaultBoatDefs } from '../../services/clubEquipmentService';
+import { getPendingReviewPeople } from '../../services/session/quickReviewService';
 import {
   CATEGORY_BUCKET_META,
   computeNotInWhatsAppSet,
@@ -38,13 +40,14 @@ interface AttendanceListProps {
 export const AttendanceList: React.FC<AttendanceListProps> = ({
   people, presentIds, whatsappState, onToggle, onBulkSelect, onNext,
 }) => {
-  const { user, clubs, clubSettings, activeClub, attendanceHistories, attendanceRedoHistories, undoAttendance, redoAttendance, addNotification } = useAppStore();
+  const { user, clubs, clubSettings, activeClub, people: storePeople, setPeople, attendanceHistories, attendanceRedoHistories, undoAttendance, redoAttendance, addNotification } = useAppStore();
   const { canViewPhones, canViewMedical } = usePermissions();
   const [sortBy, setSortBy] = useState<SortType>('ATTENDANCE');
   const [search, setSearch] = useState('');
   const [showDeclining, setShowDeclining] = useState(false);
   const [showUnchecked, setShowUnchecked] = useState(false);
   const [isAddingQuickly, setIsAddingQuickly] = useState(false);
+  const [showQuickReview, setShowQuickReview] = useState(false);
   const [inspectPerson, setInspectPerson] = useState<Person | null>(null);
   const [sectionFlash, setSectionFlash] = useState(false);
   const [flashIds, setFlashIds] = useState<Set<string>>(new Set());
@@ -122,6 +125,11 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
     [displayPeople, mappings, activeClub, clubConfig.linkedGroups.length, summary]
   );
 
+  const pendingReviewPeople = useMemo(
+    () => getPendingReviewPeople(displayPeople, presentIds, summary),
+    [displayPeople, presentIds, summary]
+  );
+
   const isSearching = search.trim().length > 0;
   const isDecliningVisible = showDeclining || isSearching;
   const isUncheckedVisible = showUnchecked || isSearching;
@@ -166,7 +174,9 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
         mappings={mappings} syncCandidates={syncCandidates} isLoading={isPollLoading} error={pollError}
         onSelectPoll={setSelectedPollId} onLinkGroup={linkClubGroup} onApplyAttendance={applyPollAttendance}
         onLinkVoter={linkVoterToPerson} onAddGuest={addGuestFromVoter} onConfirmCandidate={confirmSyncCandidate}
-        onImportRoster={importRosterMembers} onUpdatePersonRole={updateMemberRole} pollManage={pollManageActions} onRetry={retryPolls}
+        onImportRoster={importRosterMembers} onUpdatePersonRole={updateMemberRole} pollManage={pollManageActions}
+        pendingReviewCount={pendingReviewPeople.length} onOpenQuickReview={() => setShowQuickReview(true)}
+        onRetry={retryPolls}
       />
       <RoleStreakSuggestionsBanner suggestions={roleSuggestions} onAccept={acceptRoleSuggestion} onDismiss={dismissRoleSuggestion} />
       <VoteAlertsBanner alerts={voteAlerts} presentIds={presentIds} onTogglePerson={onToggle} onDismiss={dismissAlert} onClearAll={clearAlerts} />
@@ -297,6 +307,19 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
 
       <ParticipantContactSheet person={inspectPerson} canViewPhones={canViewPhones} canViewMedical={canViewMedical} onClose={() => setInspectPerson(null)} />
       {isAddingQuickly && <PersonEditorModal allPeople={displayPeople} boatDefinitions={boatDefs} onClose={() => setIsAddingQuickly(false)} onSave={handleQuickSaveNew} />}
+      {showQuickReview && activeClub && (
+        <QuickReviewModal
+          clubId={activeClub}
+          pendingPeople={pendingReviewPeople}
+          allPeople={storePeople}
+          mappings={mappings}
+          capabilities={capabilities}
+          updatedBy={user?.email || user?.uid}
+          setPeople={setPeople}
+          onNotify={addNotification}
+          onClose={() => setShowQuickReview(false)}
+        />
+      )}
     </div>
   );
 };

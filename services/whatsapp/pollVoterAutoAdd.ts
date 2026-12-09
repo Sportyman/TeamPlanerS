@@ -164,13 +164,14 @@ export const autoAddNewPollVotersToClub = async ({
       name: voter.displayName,
       gender: Gender.MALE,
       role,
-      rank: role === Role.INSTRUCTOR ? 5 : role === Role.VOLUNTEER ? 4 : 2,
+      rank: role === Role.VOLUNTEER ? 4 : 5,
       isSkipper: usesSkippers ? Boolean(voter.detectedIsSkipper || role === Role.INSTRUCTOR) : false,
       phone: cleanPhone,
       photoURL: voter.profilePicUrl,
       tags: Array.from(new Set(voter.detectedTags || [])),
       attendanceCount: 0,
       isWhatsAppGroupOnly: false,
+      needsManagerReview: true,
     };
 
     try {

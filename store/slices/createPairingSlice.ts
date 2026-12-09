@@ -82,6 +82,7 @@ export const createPairingSlice: StateCreator<AppState, [], [], PairingSlice> = 
       futures: { ...s.futures, [activeClub]: [] },
       sessions: { ...s.sessions, [activeClub]: { inventory: inv, presentPersonIds: [], teams: [] } },
       pairingDirtyByClub: { ...s.pairingDirtyByClub, [activeClub]: false },
+      voteAlertsByClub: { ...s.voteAlertsByClub, [activeClub]: [] },
     }));
   },
 

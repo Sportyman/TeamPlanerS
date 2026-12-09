@@ -6,7 +6,7 @@ import { VoterLinkModal } from './VoterLinkModal';
 import { WhatsAppRosterModal } from './WhatsAppRosterModal';
 import { PollManageModal } from './PollManageModal';
 import { SessionPollEmptyStates } from './SessionPollEmptyStates';
-import { Download, RefreshCw, UserCheck } from 'lucide-react';
+import { ClipboardCheck, Download, RefreshCw, UserCheck } from 'lucide-react';
 
 interface SessionPollBarProps {
   activeClub: ClubID;
@@ -30,6 +30,8 @@ interface SessionPollBarProps {
   onImportRoster: (entries: Array<{ mapping: WhatsAppMemberMapping; role: Role; isSkipper?: boolean }>) => Promise<number>;
   onUpdatePersonRole: (person: Person, role: Role, isSkipper?: boolean) => Promise<void>;
   pollManage?: PollManageActions;
+  pendingReviewCount?: number;
+  onOpenQuickReview?: () => void;
   onRetry: () => void;
 }
 
@@ -37,7 +39,7 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
   activeClub, polls, activePoll, summary, people, presentIds, linkedGroups, availableGroups,
   mappings, syncCandidates, isLoading, error,
   onSelectPoll, onLinkGroup, onApplyAttendance, onLinkVoter, onAddGuest,
-  onConfirmCandidate, onImportRoster, onUpdatePersonRole, pollManage, onRetry,
+  onConfirmCandidate, onImportRoster, onUpdatePersonRole, pollManage, pendingReviewCount = 0, onOpenQuickReview, onRetry,
 }) => {
   const [showLinkModal, setShowLinkModal] = useState(false);
   const [showRosterModal, setShowRosterModal] = useState(false);
@@ -71,8 +73,9 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
       <SessionPollEmptyStates
         isLoading={isLoading} error={error} linkedGroups={linkedGroups} availableGroups={availableGroups}
         activeClub={activeClub} mappings={mappings} people={people} syncCandidates={syncCandidates}
-        pollManage={pollManage} showRosterModal={showRosterModal} showManageModal={showManageModal}
+        pollManage={pollManage} pendingReviewCount={pendingReviewCount} showRosterModal={showRosterModal} showManageModal={showManageModal}
         onRetry={onRetry} onLinkGroup={onLinkGroup} onOpenRoster={openRosterModal} onOpenManage={openManageModal}
+        onOpenQuickReview={onOpenQuickReview}
         onCloseRoster={() => setShowRosterModal(false)} onCloseManage={() => setShowManageModal(false)}
         onConfirmCandidate={onConfirmCandidate} onImportRoster={onImportRoster} onUpdatePersonRole={onUpdatePersonRole}
       />
@@ -113,6 +116,16 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
             <RefreshCw size={14} />
           </button>
         </div>
+        {pendingReviewCount > 0 && onOpenQuickReview && (
+          <button
+            type="button"
+            onClick={onOpenQuickReview}
+            className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-extrabold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap shrink-0 transition-colors"
+          >
+            <ClipboardCheck size={14} className="text-amber-700 shrink-0" />
+            <span>דורשים הגדרה ({pendingReviewCount})</span>
+          </button>
+        )}
         {counts.unmappedAttending > 0 && (
           <button type="button" onClick={openLinkModal} className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap shrink-0">
             <UserCheck size={14} /> <span>זהה לא משויכים ({counts.unmappedAttending})</span>

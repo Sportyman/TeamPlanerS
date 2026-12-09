@@ -9,6 +9,7 @@ import { AttendanceList } from './session/AttendanceList';
 import { InventorySelector } from './session/InventorySelector';
 import { LoadingScreen } from './layout/LoadingScreen';
 import { UpcomingSessionBanner } from './schedule/UpcomingSessionBanner';
+import { VoteAlertsBanner } from './whatsapp/VoteAlertsBanner';
 import { SeaForecastBanner } from './weather/SeaForecastBanner';
 import { MarinaWeatherCard } from './weather/MarinaWeatherCard';
 import { useWhatsAppPolls } from '../hooks/useWhatsAppPolls';
@@ -101,36 +102,17 @@ export const SessionManager: React.FC = () => {
   const handleStepChange = (newStep: number) => setSearchParams({ step: String(newStep) });
 
   const handleAdvanceToEquipment = () => {
-    if (activeClub && presentPeople.length > 0) {
-      const pollMeta = activePoll ? { pollId: activePoll.pollId, question: activePoll.question } : undefined;
-      recordClubAttendance(activeClub, presentPeople, pollMeta).catch(() => {});
-    }
+    if (activeClub && presentPeople.length > 0) recordClubAttendance(activeClub, presentPeople, activePoll ? { pollId: activePoll.pollId, question: activePoll.question } : undefined).catch(() => {});
     handleStepChange(2);
   };
-
-  const startPairing = () => {
-    updateInventory(localInventory);
-    runPairing(allClubPeople.length > 0 ? allClubPeople : undefined, boatDefinitions);
-    handleStepChange(3);
-  };
-
+  const startPairing = () => { updateInventory(localInventory); runPairing(allClubPeople.length > 0 ? allClubPeople : undefined, boatDefinitions); handleStepChange(3); };
   const handleReset = async () => {
-    const ok = await confirmAction({
-      title: 'איפוס אימון',
-      message: 'האם לאפס את האימון הנוכחי? כל השיבוצים בלוח יימחקו.',
-      confirmLabel: 'אפס אימון',
-      tone: 'danger',
-    });
-    if (ok) { writeManualFlag(manualStorageKey, false); resetSession(); setHasManualInventoryEdit(false); handleStepChange(1); }
+    if (await confirmAction({ title: 'איפוס אימון', message: 'האם לאפס את האימון הנוכחי? כל השיבוצים בלוח יימחקו.', confirmLabel: 'אפס אימון', tone: 'danger' })) {
+      writeManualFlag(manualStorageKey, false); resetSession(); setHasManualInventoryEdit(false); handleStepChange(1);
+    }
   };
-
   const handleRemixPrompt = async () => {
-    const ok = await confirmAction({
-      title: 'ערבוב מחדש',
-      message: 'נתוני המשתתפים השתנו. לעבור לבחירת ציוד ולשבץ מחדש?',
-      confirmLabel: 'המשך',
-    });
-    if (ok) handleStepChange(2);
+    if (await confirmAction({ title: 'ערבוב מחדש', message: 'נתוני המשתתפים השתנו. לעבור לבחירת ציוד ולשבץ מחדש?', confirmLabel: 'המשך' })) handleStepChange(2);
   };
 
   const clubWxCfg = currentClubObj ? (currentClubObj.weatherConfig || getDefaultWeatherConfig(currentClubObj.id, currentClubObj.label)) : null;
@@ -152,6 +134,10 @@ export const SessionManager: React.FC = () => {
       <div className="print:hidden">
         <StepIndicator currentStep={step} onStepClick={handleStepChange} isStep2Disabled={currentSession.presentPersonIds.length === 0} isStep3Disabled={currentSession.teams.length === 0} />
       </div>
+
+      {(step === 2 || step === 3) && whatsappState.voteAlerts.length > 0 && (
+        <div className="print:hidden"><VoteAlertsBanner alerts={whatsappState.voteAlerts} presentIds={currentSession.presentPersonIds} onTogglePerson={toggleAttendance} onDismiss={whatsappState.dismissAlert} onClearAll={whatsappState.clearAlerts} /></div>
+      )}
 
       {step === 3 && Boolean(activeClub && pairingDirtyByClub?.[activeClub]) && (
         <div className="bg-amber-50 border border-amber-200 text-amber-950 p-4 rounded-2xl flex flex-wrap justify-between items-center gap-3 print:hidden">

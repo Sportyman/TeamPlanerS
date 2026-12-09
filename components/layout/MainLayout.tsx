@@ -5,8 +5,10 @@ import { Notification, NotificationAction } from '../../store/slices/createNotif
 import { usePermissions } from '../../hooks/usePermissions';
 import { confirmAction } from '../../store/useConfirmStore';
 import { LogOut, Menu, X, LayoutGrid, Calendar, Shield, Sparkles, Home, ChevronLeft, Cloud, RefreshCw, Bell, User, Clock, MessageSquare, Link2 } from 'lucide-react';
-import { ensureAdminMembership, forceFullSync } from '../../services/syncService';
+import { forceFullSync } from '../../services/syncService';
 import { subscribeToClubNotifications } from '../../services/notificationService';
+import { useBackgroundVoteAlerts } from '../../hooks/useBackgroundVoteAlerts';
+import { GlobalVoteAlertsBar } from '../whatsapp/GlobalVoteAlertsBar';
 import { BrandHeaderLink } from '../common/BrandHeaderLink';
 import { TempScreenshotButton } from '../common/TempScreenshotButton';
 import { TempLogButton } from '../common/TempLogButton';
@@ -36,7 +38,10 @@ const NavLink: React.FC<{ to: string; icon: React.ReactNode; text: string; onCli
 };
 
 export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { logout, activeClub, clubs, syncStatus, user, userProfile, addNotification, clearUnread, notifications, unreadCount } = useAppStore();
+  const {
+    logout, activeClub, clubs, people, sessions, syncStatus, user, userProfile,
+    addNotification, clearUnread, notifications, unreadCount, voteAlertsByClub, clearVoteAlerts,
+  } = useAppStore();
   const { isSuperAdmin, isClubAdmin } = usePermissions();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
@@ -44,14 +49,22 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
   const navigate = useNavigate();
   const location = useLocation();
   const mountedAtRef = useRef<number>(Date.now());
+  const currentClub = clubs.find((c) => c.id === activeClub);
+  const isPollAwareRoute = location.pathname === '/app' || location.pathname === '/app/whatsapp';
+  const clubPeople = React.useMemo(() => people.filter((p) => p.clubId === activeClub), [people, activeClub]);
+  const clubVoteAlerts = activeClub ? voteAlertsByClub[activeClub] || [] : [];
+  const hasPairingBoard = Boolean(activeClub && (sessions[activeClub]?.teams?.length || 0) > 0);
 
   useEffect(() => { setIsMenuOpen(false); setIsNotifOpen(false); }, [location]);
 
-  useEffect(() => {
-    if (user && user.isAdmin && activeClub) {
-      ensureAdminMembership(activeClub, user);
-    }
-  }, [user, activeClub]);
+  useBackgroundVoteAlerts({
+    enabled: Boolean(user?.uid && activeClub && !isPollAwareRoute),
+    userId: user?.uid,
+    activeClub,
+    club: currentClub || null,
+    people: clubPeople,
+    onNotify: addNotification,
+  });
 
   useEffect(() => {
     if (!activeClub || !user) return;
@@ -83,7 +96,6 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
     }
   };
 
-  const currentClub = clubs.find((c) => c.id === activeClub);
   const firstName = userProfile?.firstName || (user?.email?.split('@')[0] || 'משתמש');
 
   return (
@@ -170,7 +182,17 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
           </div>
         </div>
       </nav>
-      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">{children}</main>
+      <main className="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7">
+        {!isPollAwareRoute && activeClub && clubVoteAlerts.length > 0 && (
+          <GlobalVoteAlertsBar
+            alerts={clubVoteAlerts}
+            hasPairingBoard={hasPairingBoard}
+            onGoToBoard={() => navigate(hasPairingBoard ? '/app?step=3' : '/app?step=1')}
+            onClear={() => clearVoteAlerts(activeClub)}
+          />
+        )}
+        {children}
+      </main>
     </div>
   );
 };

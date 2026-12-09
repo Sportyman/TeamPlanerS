@@ -65,6 +65,8 @@ export const hydratePeopleFromMemberships = async (
         activityHistory: Array.isArray(ms.activityHistory) ? ms.activityHistory : [],
         dismissedRoleStreak: ms.dismissedRoleStreak || undefined,
         roleUpdatedAt: ms.roleUpdatedAt || undefined,
+        needsManagerReview: typeof ms.needsManagerReview === 'boolean' ? ms.needsManagerReview : undefined,
+        managerReviewedAt: ms.managerReviewedAt || undefined,
         phone,
         notes: medicalNotes,
         tags: Array.isArray(ms.tags) ? ms.tags : [],

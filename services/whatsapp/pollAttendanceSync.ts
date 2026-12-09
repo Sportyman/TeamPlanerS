@@ -72,10 +72,11 @@ export const reconcileInitialPollAttendance = (
   summary: ResolvedPollSummary,
   currentPresentIds: string[],
   pollSig?: string
-): { nextIds: string[] | null; addedCount: number } => {
+): { nextIds: string[] | null; addedCount: number; addedPersonIds: string[]; hadPriorSync: boolean } => {
   const prev = readSyncedRecord(clubId);
+  const hadPriorSync = Boolean(prev);
   if (pollSig && prev?.pollId === summary.poll.pollId && prev?.lastSig === pollSig) {
-    return { nextIds: null, addedCount: 0 };
+    return { nextIds: null, addedCount: 0, addedPersonIds: [], hadPriorSync };
   }
 
   const prevAutoSet = new Set(prev?.autoIds || []);
@@ -96,9 +97,9 @@ export const reconcileInitialPollAttendance = (
   });
 
   if (arraysEqualAsSets(currentPresentIds, nextIds)) {
-    return { nextIds: null, addedCount: 0 };
+    return { nextIds: null, addedCount: 0, addedPersonIds: [], hadPriorSync };
   }
   const currentSet = new Set(currentPresentIds);
-  const addedCount = summary.attendingPersonIds.filter((id) => !currentSet.has(id)).length;
-  return { nextIds, addedCount };
+  const addedPersonIds = summary.attendingPersonIds.filter((id) => !currentSet.has(id));
+  return { nextIds, addedCount: addedPersonIds.length, addedPersonIds, hadPriorSync };
 };

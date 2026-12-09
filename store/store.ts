@@ -73,6 +73,7 @@ export const useAppStore = create<AppState>()(
           locations: state.locations,
           pairingDirtyByClub: state.pairingDirtyByClub,
           seenNotificationKeys: state.seenNotificationKeys,
+          voteAlertsByClub: state.voteAlertsByClub,
         };
       },
     }

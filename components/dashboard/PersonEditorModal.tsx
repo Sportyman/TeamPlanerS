@@ -76,6 +76,8 @@ export const PersonEditorModal: React.FC<PersonEditorModalProps> = ({
             name: fullName,
             firstName: firstName.trim(),
             lastName: lastName.trim(),
+            needsManagerReview: false,
+            managerReviewedAt: formData.managerReviewedAt || new Date().toISOString(),
             ...(roleChanged ? { roleUpdatedAt: new Date().toISOString() } : {})
         } as Person);
     };

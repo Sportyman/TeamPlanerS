@@ -131,6 +131,8 @@ export const addPersonToClubCloud = async (clubId: ClubID, person: Person) => {
         payload.preferredBoatType = person.preferredBoatType || '';
         if (person.genderConstraint) payload.genderConstraint = person.genderConstraint;
         if (person.roleUpdatedAt) payload.roleUpdatedAt = person.roleUpdatedAt;
+        if (typeof person.needsManagerReview === 'boolean') payload.needsManagerReview = person.needsManagerReview;
+        if (person.managerReviewedAt !== undefined) payload.managerReviewedAt = person.managerReviewedAt || '';
         await setDoc(docRef, payload, { merge: true });
         clearCrossClubEnrichmentCache(clubId);
         addLog(`Person ${person.name} (${person.id}) synced to club ${clubId}`, 'SYNC', { role: person.role });

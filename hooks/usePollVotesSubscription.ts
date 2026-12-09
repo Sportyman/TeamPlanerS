@@ -2,12 +2,15 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ClubID, Person } from '../types';
 import { KeywordRule, PollVote, ResolvedVoter, VoteChangeAlert, WhatsAppMemberMapping } from '../types/whatsapp';
 import { NotificationAction } from '../store/slices/createNotificationSlice';
+import { useAppStore } from '../store';
 import { DEFAULT_KEYWORD_RULES } from '../config/whatsappDefaults';
 import { deduplicateLatestVotes } from '../services/whatsapp/pollResolver';
 import { detectVoteChanges } from '../services/whatsapp/pollMatching';
 import { enrichVoteAlertsWithContacts, isNumericFallbackName } from '../services/whatsapp/mappingDedup';
 import { subscribeToPollVotes } from '../services/whatsapp/whatsappSubscriptions';
 import { addLog } from '../services/syncService';
+
+const EMPTY_ALERTS: VoteChangeAlert[] = [];
 
 interface UsePollVotesSubscriptionParams {
   userId?: string;
@@ -34,8 +37,9 @@ export const usePollVotesSubscription = ({
 }: UsePollVotesSubscriptionParams) => {
   const [votes, setVotes] = useState<PollVote[]>([]);
   const [votesLoadedPollId, setVotesLoadedPollId] = useState<string | null>(null);
-  const [voteAlerts, setVoteAlerts] = useState<VoteChangeAlert[]>([]);
   const [recentChangedVoters, setRecentChangedVoters] = useState<Set<string>>(new Set());
+
+  const voteAlerts = useAppStore((s) => (activeClub ? s.voteAlertsByClub[activeClub] || EMPTY_ALERTS : EMPTY_ALERTS));
 
   const baselineVotesRef = useRef<Map<string, PollVote>>(new Map());
   const initializedPollRef = useRef<string | null>(null);
@@ -50,7 +54,6 @@ export const usePollVotesSubscription = ({
 
   useEffect(() => {
     setVotesLoadedPollId(null);
-    setVoteAlerts([]);
     setRecentChangedVoters(new Set());
   }, [activeClub]);
 
@@ -81,9 +84,9 @@ export const usePollVotesSubscription = ({
           baselineVotesRef.current, nextVotes, resolvedVotersRef.current, rules, selectedPollId,
           mappingsRef.current, peopleRef.current, activeClub || undefined
         );
-        if (changes.length > 0) {
+        if (changes.length > 0 && activeClub) {
           addLog(`Detected ${changes.length} real-time vote change(s) on ${selectedPollId}`, 'WA', { count: changes.length });
-          setVoteAlerts((prev) => [...changes, ...prev].slice(0, 100));
+          useAppStore.getState().addVoteAlerts(activeClub, changes);
           setRecentChangedVoters((prev) => {
             const nextSet = new Set(prev);
             changes.forEach((c) => nextSet.add(c.voterId));
@@ -127,5 +130,5 @@ export const usePollVotesSubscription = ({
     resolvedVotersRef.current = voters;
   }, []);
 
-  return { votes, votesLoadedPollId, voteAlerts, setVoteAlerts, recentChangedVoters, setResolvedVotersRef };
+  return { votes, votesLoadedPollId, voteAlerts, recentChangedVoters, setResolvedVotersRef };
 };

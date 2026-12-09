@@ -268,6 +268,8 @@ export interface Person {
   activityHistory?: ActivityHistoryEntry[];
   dismissedRoleStreak?: RoleStreakDismissal;
   roleUpdatedAt?: string;
+  needsManagerReview?: boolean;
+  managerReviewedAt?: string;
   isWhatsAppGroupOnly?: boolean;
   preferredBoatType?: string; 
   genderConstraint?: GenderConstraint;

@@ -15,6 +15,7 @@ import { useAppStore } from '../../store';
 import { AccessLevel, ManagementTier } from '../../types';
 import { addLog } from '../syncService';
 import { clearProfileMemCache } from '../membershipHydration';
+import { clearSharedWhatsAppCaches } from '../whatsapp/sharedWaSubscriptions';
 import { saveAccessGrant } from './accessGrantService';
 
 export interface CleanResetResult {
@@ -50,6 +51,7 @@ const clearLocalPollCaches = () => {
       'teamplaner_poll_sync_v1_',
       'teamplaner_wa_poll_sync_',
       'etgarim_unmatched_dismissed_',
+      'etgarim_manual_inv_',
     ];
     for (let i = localStorage.length - 1; i >= 0; i--) {
       const key = localStorage.key(i);
@@ -222,7 +224,7 @@ export const resetAllParticipantsExceptSuperAdmins = async (
     try {
       await setDoc(
         cDoc.ref,
-        { whatsappConfig: { pollRoleOverrides: {}, hiddenPollIds: [], activePollId: null } },
+        { whatsappConfig: { pollRoleOverrides: {}, pollColors: {}, hiddenPollIds: [], activePollId: null } },
         { merge: true }
       );
       cleanedClubs += 1;
@@ -233,6 +235,7 @@ export const resetAllParticipantsExceptSuperAdmins = async (
 
   clearLocalPollCaches();
   clearProfileMemCache();
+  clearSharedWhatsAppCaches();
 
   const store = useAppStore.getState();
   const nextSessions: typeof store.sessions = {};
@@ -247,6 +250,7 @@ export const resetAllParticipantsExceptSuperAdmins = async (
     snapshots: {},
     notifications: [],
     unreadCount: 0,
+    voteAlertsByClub: {},
     invites: [],
     attendanceHistories: {},
     attendanceRedoHistories: {},

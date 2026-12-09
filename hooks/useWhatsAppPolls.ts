@@ -3,7 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useShallow } from 'zustand/react/shallow';
 import { useAppStore } from '../store';
 import { Person, Role } from '../types';
-import { MatchCandidate, PollManageActions, ResolvedVoter, WhatsAppMemberMapping } from '../types/whatsapp';
+import { MatchCandidate, PollManageActions, ResolvedVoter, VoteChangeAlert, WhatsAppMemberMapping } from '../types/whatsapp';
 import { resolvePollSummary } from '../services/whatsapp/pollResolver';
 import { cleanWhatsAppPhone, isNumericOnlyLabel } from '../services/whatsapp/pollFormatting';
 import { addLog } from '../services/syncService';
@@ -29,6 +29,7 @@ export const useWhatsAppPolls = () => {
   const {
     user, activeClub, clubs, clubSettings, people, sessions, isInitialLoading,
     setBulkAttendance, syncLiveSessionRoster, clearStalePollTeams, setPeople, addNotification,
+    addVoteAlerts, dismissVoteAlert, clearVoteAlerts,
   } = useAppStore(useShallow((s) => ({
     user: s.user,
     activeClub: s.activeClub,
@@ -42,6 +43,9 @@ export const useWhatsAppPolls = () => {
     clearStalePollTeams: s.clearStalePollTeams,
     setPeople: s.setPeople,
     addNotification: s.addNotification,
+    addVoteAlerts: s.addVoteAlerts,
+    dismissVoteAlert: s.dismissVoteAlert,
+    clearVoteAlerts: s.clearVoteAlerts,
   })));
   const activeClubObj = useMemo(() => (activeClub ? clubs.find((c) => c.id === activeClub) || null : null), [clubs, activeClub]);
   const clubCapabilities = useMemo(() => getClubCapabilities(activeClubObj || (activeClub ? { id: activeClub, label: '' } : null), activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined), [activeClubObj, clubSettings, activeClub]);
@@ -49,7 +53,7 @@ export const useWhatsAppPolls = () => {
   const clubPeople = useMemo(() => people.filter((p) => p.clubId === activeClub), [people, activeClub]);
   const {
     polls, relevantPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig, selectedPollId,
-    setSelectedPollId, voteAlerts: rawVoteAlerts, setVoteAlerts, recentChangedVoters, isLoading, error,
+    setSelectedPollId, voteAlerts: rawVoteAlerts, recentChangedVoters, isLoading, error,
     groupCatalog, effectiveLinkedGroupIds, linkedGroupItems, retry, setResolvedVotersRef,
   } = useWhatsAppSubscriptions({ userId: user?.uid, activeClub, club: activeClubObj, people: clubPeople, preferredPollId: searchParams.get('pollId'), onNotify: addNotification });
 
@@ -116,14 +120,38 @@ export const useWhatsAppPolls = () => {
     const sig = buildPollSyncSignature(selectedPollId, summary);
     if (autoCheckedPollByClub.get(activeClub) === sig) return;
     autoCheckedPollByClub.set(activeClub, sig);
-    const { nextIds, addedCount } = reconcileInitialPollAttendance(activeClub, summary, currentIds, sig);
+    const { nextIds, addedCount, addedPersonIds, hadPriorSync } = reconcileInitialPollAttendance(activeClub, summary, currentIds, sig);
     const effectiveIds = nextIds || currentIds;
+    const hasExistingTeams = (sessions[activeClub]?.teams?.length || 0) > 0;
     if (nextIds) {
       setBulkAttendance(nextIds, recentChangedVoters.size > 0 ? 'עדכון חי מסקר וואטסאפ' : 'טעינת נוכחות מהסקר', false);
-      if (addedCount > 0) addNotification(`סומנו אוטומטית ${summary.attendingPersonIds.length} משתתפים מהסקר`, 'INFO', { to: '/app?step=1', label: 'למסך נוכחות' }, { dedupeKey: `poll-sync:${activeClub}:${sig}` });
+      if (addedCount > 0) {
+        addNotification(`סומנו אוטומטית ${summary.attendingPersonIds.length} משתתפים מהסקר`, 'INFO', { to: '/app?step=1', label: 'למסך נוכחות' }, { dedupeKey: `poll-sync:${activeClub}:${sig}` });
+        if (hadPriorSync || hasExistingTeams) {
+          const addedSet = new Set(addedPersonIds);
+          const nowIso = new Date().toISOString();
+          const initialAlerts: VoteChangeAlert[] = summary.voters
+            .filter((v) => v.person?.id && addedSet.has(v.person.id))
+            .map((v) => ({
+              id: `poll:${selectedPollId}:${v.voterId}:${v.person!.id}`,
+              pollId: selectedPollId,
+              voterId: v.voterId,
+              displayName: v.displayName,
+              profilePicUrl: v.profilePicUrl,
+              personId: v.person!.id,
+              previousOptions: [],
+              newOptions: v.selectedOptions || [],
+              previousIntent: 'UNVOTED',
+              newIntent: 'ATTENDING',
+              newRole: v.pollRole,
+              detectedAt: nowIso,
+            }));
+          if (initialAlerts.length > 0) addVoteAlerts(activeClub, initialAlerts);
+        }
+      }
     }
-    if ((sessions[activeClub]?.teams?.length || 0) > 0) syncLiveSessionRoster(effectiveClubPeople, effectiveIds, clubCapabilities);
-  }, [activeClub, isLoading, isInitialLoading, relevantPolls.length, selectedPollId, votesLoadedPollId, summary, effectiveClubPeople, clubCapabilities, sessions, setBulkAttendance, clearStalePollTeams, syncLiveSessionRoster, addNotification, recentChangedVoters]);
+    if (hasExistingTeams) syncLiveSessionRoster(effectiveClubPeople, effectiveIds, clubCapabilities);
+  }, [activeClub, isLoading, isInitialLoading, relevantPolls.length, selectedPollId, votesLoadedPollId, summary, effectiveClubPeople, clubCapabilities, sessions, setBulkAttendance, clearStalePollTeams, syncLiveSessionRoster, addNotification, addVoteAlerts, recentChangedVoters]);
 
   useEffect(() => {
     if (!activeClub || isLoading || isInitialLoading) return;
@@ -220,6 +248,8 @@ export const useWhatsAppPolls = () => {
       const patched: Person = {
         ...(basePerson || person),
         isWhatsAppGroupOnly: false,
+        needsManagerReview: false,
+        managerReviewedAt: (basePerson || person).managerReviewedAt || new Date().toISOString(),
         ...(cleanName ? { name: cleanName } : {}),
         ...(nextTags !== undefined ? { tags: nextTags } : {}),
       };
@@ -284,8 +314,8 @@ export const useWhatsAppPolls = () => {
   return {
     polls: relevantPolls, unmatchedPolls, hiddenPolls, allPollsCount: polls.length, activePoll, selectedPollId, setSelectedPollId, summary,
     clubConfig, clubPeople, generalClubPeople: baseUnifiedPeople, effectiveClubPeople, mappings: clubMappings, syncCandidates, availableGroups, groupCatalog, linkedGroupItems, voteAlerts,
-    dismissAlert: useCallback((id: string) => setVoteAlerts((p) => p.filter((a) => a.id !== id)), [setVoteAlerts]),
-    clearAlerts: useCallback(() => setVoteAlerts([]), [setVoteAlerts]),
+    dismissAlert: useCallback((id: string) => { if (activeClub) dismissVoteAlert(activeClub, id); }, [activeClub, dismissVoteAlert]),
+    clearAlerts: useCallback(() => { if (activeClub) clearVoteAlerts(activeClub); }, [activeClub, clearVoteAlerts]),
     isLoading, error, retry, applyPollAttendance, linkVoterToPerson, confirmSyncCandidate, importRosterMembers, unlinkVoter,
     addGuestFromVoter, saveConfig, setPollColor, linkClubGroup, unlinkClubGroup, updateMemberRole, pollManageActions,
     roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion,

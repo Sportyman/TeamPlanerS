@@ -1,5 +1,7 @@
 import { StateCreator } from 'zustand';
 import { AppState } from '../store';
+import { ClubID } from '../../types';
+import { VoteChangeAlert } from '../../types/whatsapp';
 
 export interface NotificationAction {
   to: string;
@@ -23,6 +25,7 @@ export interface NotificationSlice {
   notifications: Notification[];
   unreadCount: number;
   seenNotificationKeys: string[];
+  voteAlertsByClub: Record<ClubID, VoteChangeAlert[]>;
   addNotification: (
     message: string,
     type?: 'INFO' | 'SUCCESS' | 'WARN',
@@ -30,6 +33,9 @@ export interface NotificationSlice {
     options?: AddNotificationOptions
   ) => void;
   clearUnread: () => void;
+  addVoteAlerts: (clubId: ClubID, alerts: VoteChangeAlert[]) => void;
+  dismissVoteAlert: (clubId: ClubID, alertId: string) => void;
+  clearVoteAlerts: (clubId: ClubID) => void;
 }
 
 export const createNotificationSlice: StateCreator<AppState, [], [], NotificationSlice> = (set) => ({
@@ -38,6 +44,7 @@ export const createNotificationSlice: StateCreator<AppState, [], [], Notificatio
   ],
   unreadCount: 0,
   seenNotificationKeys: [],
+  voteAlertsByClub: {},
 
   addNotification: (message, type = 'INFO', action, options) => set((state) => {
     const key = options?.dedupeKey;
@@ -65,4 +72,31 @@ export const createNotificationSlice: StateCreator<AppState, [], [], Notificatio
     unreadCount: 0,
     notifications: state.notifications.map((n) => (n.read ? n : { ...n, read: true })),
   })),
+
+  addVoteAlerts: (clubId, alerts) => set((state) => {
+    if (!clubId || alerts.length === 0) return state;
+    const prev = state.voteAlertsByClub[clubId] || [];
+    const seen = new Set(prev.map((a) => a.id));
+    const fresh = alerts.filter((a) => !seen.has(a.id));
+    if (fresh.length === 0) return state;
+    return {
+      voteAlertsByClub: {
+        ...state.voteAlertsByClub,
+        [clubId]: [...fresh, ...prev].slice(0, 100),
+      },
+    };
+  }),
+
+  dismissVoteAlert: (clubId, alertId) => set((state) => {
+    if (!clubId) return state;
+    const prev = state.voteAlertsByClub[clubId] || [];
+    const next = prev.filter((a) => a.id !== alertId);
+    if (next.length === prev.length) return state;
+    return { voteAlertsByClub: { ...state.voteAlertsByClub, [clubId]: next } };
+  }),
+
+  clearVoteAlerts: (clubId) => set((state) => {
+    if (!clubId || !(state.voteAlertsByClub[clubId]?.length)) return state;
+    return { voteAlertsByClub: { ...state.voteAlertsByClub, [clubId]: [] } };
+  }),
 });

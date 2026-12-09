@@ -6,7 +6,7 @@ import { GroupLinkSelect } from './GroupLinkSelect';
 import { WhatsAppRosterModal } from './WhatsAppRosterModal';
 import { PollManageModal } from './PollManageModal';
 import { formatFirestoreErrorMessage } from '../../services/whatsapp/pollFormatting';
-import { AlertCircle, Archive, MessageSquare, RefreshCw, Settings2, Users } from 'lucide-react';
+import { AlertCircle, Archive, ClipboardCheck, MessageSquare, RefreshCw, Settings2, Users } from 'lucide-react';
 
 interface SessionPollEmptyStatesProps {
   isLoading: boolean;
@@ -18,12 +18,14 @@ interface SessionPollEmptyStatesProps {
   people: Person[];
   syncCandidates: MatchCandidate[];
   pollManage?: PollManageActions;
+  pendingReviewCount?: number;
   showRosterModal: boolean;
   showManageModal: boolean;
   onRetry: () => void;
   onLinkGroup: (groupName: string) => Promise<void>;
   onOpenRoster: () => void;
   onOpenManage: () => void;
+  onOpenQuickReview?: () => void;
   onCloseRoster: () => void;
   onCloseManage: () => void;
   onConfirmCandidate: (c: MatchCandidate, role?: Role) => Promise<void>;
@@ -33,7 +35,7 @@ interface SessionPollEmptyStatesProps {
 
 export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
   isLoading, error, linkedGroups, availableGroups, activeClub, mappings, people, syncCandidates,
-  pollManage, showRosterModal, showManageModal, onRetry, onLinkGroup, onOpenRoster, onOpenManage,
+  pollManage, pendingReviewCount = 0, showRosterModal, showManageModal, onRetry, onLinkGroup, onOpenRoster, onOpenManage, onOpenQuickReview,
   onCloseRoster, onCloseManage, onConfirmCandidate, onImportRoster, onUpdatePersonRole,
 }) => {
   if (isLoading) {
@@ -123,6 +125,11 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
           <button type="button" onClick={onOpenRoster} className="px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-100 flex items-center gap-1.5 whitespace-nowrap">
             <Users size={13} /> <span>ייבוא מוואטסאפ ({mappings.length})</span>
           </button>
+          {pendingReviewCount > 0 && onOpenQuickReview && (
+            <button type="button" onClick={onOpenQuickReview} className="px-3 py-1.5 rounded-lg border border-amber-300 bg-amber-50 text-xs font-extrabold text-amber-950 hover:bg-amber-100 flex items-center gap-1.5 whitespace-nowrap">
+              <ClipboardCheck size={13} className="text-amber-700" /> <span>דורשים הגדרה ({pendingReviewCount})</span>
+            </button>
+          )}
           <Link to="/app/whatsapp" className="text-xs font-bold text-brand-700 hover:text-brand-800 flex items-center gap-1.5 whitespace-nowrap">
             <Settings2 size={14} /> <span>ניהול וואטסאפ</span>
           </Link>
