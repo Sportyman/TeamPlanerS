@@ -366,6 +366,14 @@ service cloud.firestore {
       allow delete: if isSuperAdmin() || isClubAdmin(clubId);
     }
 
+    match /system_backups/{backupId} {
+      allow read, create, update, delete: if isSuperAdmin() && isValidId(backupId);
+
+      match /chunks/{chunkId} {
+        allow read, create, update, delete: if isSuperAdmin() && isValidId(chunkId);
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

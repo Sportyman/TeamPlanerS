@@ -34,7 +34,7 @@ const ASSIGNABLE_TIERS: ManagementTier[] = [
 
 export const RoleAssignmentModal: React.FC<RoleAssignmentModalProps> = ({ user, onClose, onConfirm, isProcessing }) => {
   const { clubs } = useAppStore();
-  const { tier: grantorTier, permissions: grantorPermissions, isOwner } = usePermissions();
+  const { highestTier: grantorTier, permissions: grantorPermissions, isOwner } = usePermissions();
 
   const availableTiers = useMemo(
     () => ASSIGNABLE_TIERS.filter((t) => (isOwner ? true : t < grantorTier)),

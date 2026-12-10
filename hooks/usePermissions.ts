@@ -1,7 +1,7 @@
 import { useCallback, useMemo } from 'react';
 import { useAppStore } from '../store';
 import { hasAccess, calculateEffectiveAccess } from '../services/auth/permissionsService';
-import { resolveEffectiveClubAccess, tierToLegacyAccessLevel } from '../services/auth/rbacService';
+import { isGrantActive, legacyMembershipToTier, resolveEffectiveClubAccess, tierToLegacyAccessLevel } from '../services/auth/rbacService';
 import { APP_OWNER_EMAIL } from '../services/auth/userResourceLoader';
 import { AccessLevel } from '../types';
 import { ManagementTier, PermissionKey } from '../types/rbac';
@@ -37,6 +37,19 @@ export const usePermissions = () => {
     });
   }, [user, memberships, accessGrants, clubs, protectedAdmins, activeClub]);
 
+  const highestTier = useMemo<ManagementTier>(() => {
+    if (!user) return ManagementTier.PARTICIPANT;
+    let best = resolved.tier;
+    accessGrants.forEach((g) => {
+      if (isGrantActive(g) && g.tier > best) best = g.tier;
+    });
+    memberships.forEach((m) => {
+      const mTier = legacyMembershipToTier(m);
+      if (mTier > best) best = mTier;
+    });
+    return best;
+  }, [user, resolved.tier, accessGrants, memberships]);
+
   const effectiveLevel = useMemo(() => {
     if (!user) return AccessLevel.NONE;
     const fromTier = tierToLegacyAccessLevel(resolved.tier);
@@ -63,12 +76,13 @@ export const usePermissions = () => {
   return {
     level: effectiveLevel,
     tier: resolved.tier,
+    highestTier,
     permissions: resolved.permissions,
     activeGrants: resolved.activeGrants,
     activeTemporaryGrants: resolved.activeTemporaryGrants,
     hasPermission,
-    isOwner: resolved.tier === ManagementTier.APP_OWNER,
-    isSuperAdmin: effectiveLevel === AccessLevel.SUPER_ADMIN || resolved.tier >= ManagementTier.GLOBAL_ADMIN,
+    isOwner: highestTier === ManagementTier.APP_OWNER,
+    isSuperAdmin: effectiveLevel === AccessLevel.SUPER_ADMIN || highestTier >= ManagementTier.GLOBAL_ADMIN,
     isClubAdmin: hasAccess(effectiveLevel, AccessLevel.CLUB_ADMIN) || resolved.tier >= ManagementTier.CLUB_COORDINATOR,
     isStaff: hasAccess(effectiveLevel, AccessLevel.STAFF) || resolved.tier >= ManagementTier.INSTRUCTOR,
     isMember: hasAccess(effectiveLevel, AccessLevel.MEMBER),

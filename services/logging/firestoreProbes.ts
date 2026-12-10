@@ -95,7 +95,30 @@ export const runFirestoreProbes = async (activeClub: string | null): Promise<Pro
     }),
     runTimedProbe('firestore_whatsapp_members_server', async () => {
       const snap = await getDocsFromServer(query(collection(db, 'whatsapp_members'), limit(5)));
-      return { sampledCount: snap.size, fromCache: snap.metadata.fromCache };
+      const keySet = new Set<string>();
+      const groupKeys = ['groups', 'groupNames', 'groupIds', 'chats', 'groupName', 'groupId', 'group', 'groupMap', 'groupsMap', 'memberGroups'];
+      let docsWithGroupKeys = 0;
+      const groupShapes: string[] = [];
+      snap.docs.forEach((d) => {
+        const data = d.data() || {};
+        Object.keys(data).forEach((k) => keySet.add(k));
+        const present = groupKeys.filter((k) => data[k] !== undefined && data[k] !== null);
+        if (present.length > 0) {
+          docsWithGroupKeys += 1;
+          present.forEach((k) => {
+            const v = data[k];
+            const desc = Array.isArray(v) ? `${k}:arr(${v.length})` : `${k}:${typeof v}`;
+            if (!groupShapes.includes(desc)) groupShapes.push(desc);
+          });
+        }
+      });
+      return {
+        sampledCount: snap.size,
+        fromCache: snap.metadata.fromCache,
+        sampleDocKeys: Array.from(keySet).sort(),
+        docsWithGroupKeys,
+        groupShapes: groupShapes.slice(0, 10),
+      };
     }),
     ...(activeClub
       ? [

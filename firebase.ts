@@ -1,7 +1,7 @@
 
 import { initializeApp } from "firebase/app";
 import { getAuth, GoogleAuthProvider } from "firebase/auth";
-import { Firestore, getFirestore, initializeFirestore } from "firebase/firestore";
+import { enableNetwork, Firestore, getFirestore, initializeFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: "AIzaSyCybT80k4jJCoqw-9WVleR2cJYMdl2pELU",
@@ -17,7 +17,10 @@ const app = initializeApp(firebaseConfig);
 
 const initDb = (): Firestore => {
   try {
-    return initializeFirestore(app, { experimentalAutoDetectLongPolling: true });
+    return initializeFirestore(app, {
+      experimentalForceLongPolling: true,
+      experimentalLongPollingOptions: { timeoutSeconds: 20 },
+    });
   } catch {
     return getFirestore(app);
   }
@@ -27,5 +30,11 @@ const initDb = (): Firestore => {
 export const auth = getAuth(app);
 export const db = initDb();
 export const googleProvider = new GoogleAuthProvider();
+
+if (typeof window !== "undefined") {
+  window.addEventListener("online", () => {
+    enableNetwork(db).catch(() => {});
+  });
+}
 
 export default app;

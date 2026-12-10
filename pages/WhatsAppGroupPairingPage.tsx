@@ -6,7 +6,7 @@ import { useWhatsAppPolls } from '../hooks/useWhatsAppPolls';
 import { ClubGroupPairingCard } from '../components/whatsapp/ClubGroupPairingCard';
 import { UnmatchedPollsNotice } from '../components/whatsapp/UnmatchedPollsNotice';
 import { formatFirestoreErrorMessage } from '../services/whatsapp/pollFormatting';
-import { forceFullSync } from '../services/syncService';
+import { forceFullSync, addLog } from '../services/syncService';
 import { ArrowRight, Calendar, MessageSquare, RefreshCw } from 'lucide-react';
 
 export const WhatsAppGroupPairingPage: React.FC = () => {
@@ -24,6 +24,11 @@ export const WhatsAppGroupPairingPage: React.FC = () => {
     unlinkClubGroup,
     pollManageActions,
   } = useWhatsAppPolls();
+
+  React.useEffect(() => {
+    if (isLoading) return;
+    addLog('WA pairing catalog check', 'WA', { catalogCount: groupCatalog.length, linkedCount: linkedGroupItems.length, unmatchedPolls: unmatchedPolls.length });
+  }, [isLoading, groupCatalog.length, linkedGroupItems.length, unmatchedPolls.length]);
 
   const currentClubObj = clubs.find((c) => c.id === activeClub);
   const clubName = currentClubObj?.label || activeClub || 'החוג';

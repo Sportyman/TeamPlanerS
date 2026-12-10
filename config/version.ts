@@ -1,3 +1,3 @@
-export const APP_VERSION = '6.3.93';
+export const APP_VERSION = '6.3.98';
 export const LAST_COMMIT_MESSAGE =
-  'feat(alerts): persist unhandled vote alerts across pairing board and all pages, and stop re-adding admin club roles after clean reset';
+  'fix(firestore): force long-polling transport with 20s timeout and auto-reconnect on online to prevent unavailable backend errors';

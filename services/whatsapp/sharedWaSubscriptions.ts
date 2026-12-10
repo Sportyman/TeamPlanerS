@@ -97,7 +97,8 @@ export const acquireSharedWhatsAppMembers = (
           if (isInitial || prevCount !== list.length) {
             const missingName = list.filter((m) => !m.pushName).length;
             const missingPic = list.filter((m) => !m.profilePicUrl).length;
-            addLog('WA members snapshot', 'WA', { total: list.length, missingName, missingPic });
+            const withGroups = list.filter((m) => Boolean(m.groups?.length)).length;
+            addLog('WA members snapshot', 'WA', { total: list.length, missingName, missingPic, withGroups });
           }
           memberListeners.forEach((cb) => cb(list));
         },

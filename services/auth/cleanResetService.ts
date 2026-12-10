@@ -17,6 +17,8 @@ import { addLog } from '../syncService';
 import { clearProfileMemCache } from '../membershipHydration';
 import { clearSharedWhatsAppCaches } from '../whatsapp/sharedWaSubscriptions';
 import { saveAccessGrant } from './accessGrantService';
+import { createRollingResetBackup, serializeSnapDocs } from './resetBackupService';
+import { SystemResetBackupMeta } from './resetBackupStorage';
 
 export interface CleanResetResult {
   deletedMemberships: number;
@@ -28,6 +30,7 @@ export interface CleanResetResult {
   migratedManagers: number;
   preservedAdmins: number;
   cleanedClubs: number;
+  backup: SystemResetBackupMeta;
 }
 
 const fetchCol = (name: string) =>
@@ -124,6 +127,23 @@ export const resetAllParticipantsExceptSuperAdmins = async (
       fetchCol('clubs').catch(() => null),
       fetchCol('club_sessions').catch(() => null),
     ]);
+
+  // Create rolling system backup (max 2 kept; oldest auto-deleted) BEFORE mutating or deleting anything
+  const backup = await createRollingResetBackup(
+    {
+      profiles: serializeSnapDocs(profilesSnap),
+      memberships: serializeSnapDocs(membershipsSnap),
+      whatsapp_members: serializeSnapDocs(whatsappSnap),
+      polls_events: serializeSnapDocs(pollsSnap),
+      poll_votes: serializeSnapDocs(votesSnap),
+      clubs: serializeSnapDocs(clubsSnap),
+      club_sessions: serializeSnapDocs(sessionsSnap),
+      invites: serializeSnapDocs(invitesSnap),
+      shared_pairings: serializeSnapDocs(pairingsSnap),
+      notifications: serializeSnapDocs(notifSnap),
+    },
+    auth.currentUser?.email || 'system'
+  );
 
   const profileByUid = new Map<string, Record<string, unknown>>();
   profilesSnap.docs.forEach((d) => {
@@ -275,5 +295,6 @@ export const resetAllParticipantsExceptSuperAdmins = async (
     migratedManagers,
     preservedAdmins: preservedAdminUids.size,
     cleanedClubs,
+    backup,
   };
 };

@@ -4,6 +4,7 @@ import { addSuperAdminToCloud, removeSuperAdminFromCloud } from '../../services/
 import { setClubAccessLevel } from '../../services/auth/clubAdminService';
 import { revokeAccessGrant, saveAccessGrant } from '../../services/auth/accessGrantService';
 import { canAssignGrant, tierToLegacyAccessLevel } from '../../services/auth/rbacService';
+import { isTargetHiddenFromViewerByEmail } from '../../services/auth/adminHierarchyVisibility';
 import { AccessLevel, ClubID, Role, Person, Gender } from '../../types';
 import { AccessGrant, ManagementTier } from '../../types/rbac';
 import { TIER_DEFAULT_PERMISSIONS } from '../../config/rbacPresets';
@@ -14,13 +15,16 @@ import { RoleAssignmentPayload } from '../../components/admin/RoleAssignmentModa
 export const useAdminActions = () => {
   const [isProcessing, setIsProcessing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { user, protectedAdmins, addSuperAdmin, removeSuperAdmin } = useAppStore();
-  const { tier: grantorTier, permissions: grantorPermissions } = usePermissions();
+  const { user, protectedAdmins, superAdmins, addSuperAdmin, removeSuperAdmin } = useAppStore();
+  const { highestTier: grantorTier, permissions: grantorPermissions } = usePermissions();
 
   const promoteToSuper = async (email: string) => {
     setIsProcessing(true);
     setError(null);
     try {
+      if (grantorTier < ManagementTier.APP_OWNER) {
+        throw new Error('אין הרשאה למנות מנהל על.');
+      }
       await addSuperAdminToCloud(email);
       addSuperAdmin(email);
       return true;
@@ -36,6 +40,9 @@ export const useAdminActions = () => {
     setIsProcessing(true);
     setError(null);
     try {
+      if (grantorTier < ManagementTier.APP_OWNER) {
+        throw new Error('אין הרשאה להסיר מנהל על.');
+      }
       await removeSuperAdminFromCloud(email, protectedAdmins);
       removeSuperAdmin(email);
       return true;
@@ -51,6 +58,9 @@ export const useAdminActions = () => {
     setIsProcessing(true);
     setError(null);
     try {
+      if (uid.includes('@') && isTargetHiddenFromViewerByEmail(uid, grantorTier, protectedAdmins, superAdmins)) {
+        throw new Error('אין הרשאה לשנות הרשאות של מנהל בדרגה זו.');
+      }
       addLog(`Updating Club Level for ${uid} to ${level}`, 'INFO');
       await setClubAccessLevel(clubId, uid, level);
 
@@ -77,6 +87,9 @@ export const useAdminActions = () => {
     setIsProcessing(true);
     setError(null);
     try {
+      if (isTargetHiddenFromViewerByEmail(target.email, grantorTier, protectedAdmins, superAdmins)) {
+        throw new Error('אין הרשאה לשנות הרשאות של מנהל בדרגה זו.');
+      }
       const requested = Array.from(new Set([...(TIER_DEFAULT_PERMISSIONS[payload.tier] || []), ...payload.customAllow]))
         .filter((p) => !payload.customDeny.includes(p));
       const check = canAssignGrant({

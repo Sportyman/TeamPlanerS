@@ -62,7 +62,11 @@ const parseWhatsAppMemberDoc = (id: string, data: Record<string, unknown>): What
     pushName: contact.pushName,
     profilePicUrl: contact.profilePicUrl,
     phone: contact.phone,
-    groups: extractGroupTags(data.groups),
+    groups: extractGroupTags(
+      data.groups, data.groupNames, data.groupIds, data.chats,
+      data.groupName, data.groupId, data.group, data.groupMap,
+      data.groupsMap, data.memberGroups, data.groupJids, data.chatIds, data.chatNames, data.subject
+    ),
     uid: (data.uid as string) || undefined,
     clubId: (data.clubId as string) || undefined,
     clubLinks: data.clubLinks && typeof data.clubLinks === 'object' ? (data.clubLinks as WhatsAppMemberMapping['clubLinks']) : undefined,

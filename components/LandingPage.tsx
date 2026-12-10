@@ -6,6 +6,7 @@ import { MarinaWeatherCard } from './weather/MarinaWeatherCard';
 import { HomeLoginPanel } from './home/HomeLoginPanel';
 import { ScopedClubsSection } from './home/ScopedClubsSection';
 import { HomeMenuDrawer } from './home/HomeMenuDrawer';
+import { HomeInstallBanner } from './home/HomeInstallBanner';
 import { BrandHeaderLink } from './common/BrandHeaderLink';
 import { TempScreenshotButton } from './common/TempScreenshotButton';
 import { TempLogButton } from './common/TempLogButton';
@@ -121,6 +122,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
             />
           </div>
         )}
+
+        <HomeInstallBanner />
       </main>
 
       <footer className="py-5 text-center text-xs font-semibold text-slate-400">

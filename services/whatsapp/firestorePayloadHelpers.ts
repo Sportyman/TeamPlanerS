@@ -17,22 +17,41 @@ export const isServerTimestampSentinel = (val: unknown): boolean =>
   val !== null &&
   (val as Record<string, unknown>)._methodName === 'serverTimestamp';
 
-export const extractGroupTags = (raw: unknown): string[] | undefined => {
-  if (Array.isArray(raw)) {
-    const cleaned = raw.map((item) => cleanUnicodeBidi(String(item || ''))).filter(Boolean);
-    return cleaned.length > 0 ? cleaned : undefined;
+const collectGroupItem = (item: unknown, out: string[]): void => {
+  if (!item) return;
+  if (typeof item === 'string') {
+    const cleaned = cleanUnicodeBidi(item);
+    if (cleaned) out.push(cleaned);
+    return;
   }
-  if (raw && typeof raw === 'object') {
-    const obj = raw as { _elements?: unknown };
-    if (Array.isArray(obj._elements)) {
-      const cleaned = obj._elements.map((item) => cleanUnicodeBidi(String(item || ''))).filter(Boolean);
-      return cleaned.length > 0 ? cleaned : undefined;
-    }
+  if (typeof item !== 'object') return;
+  const obj = item as Record<string, unknown>;
+  if (Array.isArray(obj._elements)) {
+    obj._elements.forEach((el) => collectGroupItem(el, out));
+    return;
   }
-  if (typeof raw === 'string' && raw.trim()) {
-    return [cleanUnicodeBidi(raw)];
+  const rawId = obj._serialized || obj.id || obj.jid || obj.groupId || obj.chatId;
+  const idStr = typeof rawId === 'string' ? rawId : rawId && typeof rawId === 'object' ? (rawId as Record<string, unknown>)._serialized : undefined;
+  const nameVal = obj.name || obj.subject || obj.title || obj.groupName || obj.chatName;
+  if (typeof idStr === 'string' && idStr.trim()) out.push(cleanUnicodeBidi(idStr));
+  if (typeof nameVal === 'string' && nameVal.trim()) out.push(cleanUnicodeBidi(nameVal));
+  if (!idStr && !nameVal) {
+    Object.entries(obj).forEach(([k, v]) => {
+      if (/@g\.us$/i.test(k)) out.push(cleanUnicodeBidi(k));
+      if (typeof v === 'string' && v.trim()) out.push(cleanUnicodeBidi(v));
+      else if (v && typeof v === 'object') collectGroupItem(v, out);
+    });
   }
-  return undefined;
+};
+
+export const extractGroupTags = (...sources: unknown[]): string[] | undefined => {
+  const out: string[] = [];
+  sources.forEach((raw) => {
+    if (Array.isArray(raw)) raw.forEach((item) => collectGroupItem(item, out));
+    else collectGroupItem(raw, out);
+  });
+  const unique = Array.from(new Set(out.filter(Boolean)));
+  return unique.length > 0 ? unique : undefined;
 };
 
 const extractGroupJid = (val: unknown): string | undefined => {
