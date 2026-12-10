@@ -67,8 +67,45 @@ export const PeopleManagementView: React.FC<PeopleManagementViewProps> = ({
   }, [mappings, effectiveClubPeople]);
 
   const handlePromote = async (person: Person) => {
-    await addPersonToClubCloud(activeClub, { ...person, isWhatsAppGroupOnly: false });
-    onNotify(`המשתתף ${person.name} נשמר קבוע במאגר החוג`, 'SUCCESS');
+    try {
+      const saved: Person = { ...person, clubId: activeClub, isWhatsAppGroupOnly: false };
+      await addPersonToClubCloud(activeClub, saved);
+      useAppStore.setState((state) => {
+        const exists = state.people.some((p) => p.id === saved.id);
+        return {
+          people: exists
+            ? state.people.map((p) => (p.id === saved.id ? saved : p))
+            : [...state.people, saved],
+        };
+      });
+      onNotify(`המשתתף ${person.name} נשמר קבוע במאגר החוג`, 'SUCCESS');
+    } catch {
+      onNotify('שגיאה בשמירת המשתתף במאגר החוג', 'WARN');
+    }
+  };
+
+  const handleSavePerson = async (savedPerson: Person) => {
+    try {
+      const normalized: Person = {
+        ...savedPerson,
+        clubId: activeClub,
+        isWhatsAppGroupOnly: false,
+      };
+      await addPersonToClubCloud(activeClub, normalized);
+      useAppStore.setState((state) => {
+        const exists = state.people.some((p) => p.id === normalized.id);
+        return {
+          people: exists
+            ? state.people.map((p) => (p.id === normalized.id ? normalized : p))
+            : [...state.people, normalized],
+        };
+      });
+      setIsAdding(false);
+      setEditingPerson(null);
+      onNotify(`פרטי ${normalized.name} נשמרו בהצלחה`, 'SUCCESS');
+    } catch {
+      onNotify('שגיאה בשמירת פרטי המשתתף מול השרת', 'WARN');
+    }
   };
 
   const handleImportAll = async () => {
@@ -130,7 +167,7 @@ export const PeopleManagementView: React.FC<PeopleManagementViewProps> = ({
           allPeople={unifiedPeople}
           boatDefinitions={boatDefinitions}
           onClose={() => { setIsAdding(false); setEditingPerson(null); }}
-          onSave={() => { setIsAdding(false); setEditingPerson(null); }}
+          onSave={handleSavePerson}
         />
       )}
     </div>

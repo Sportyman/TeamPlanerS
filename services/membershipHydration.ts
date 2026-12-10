@@ -41,25 +41,24 @@ export const hydratePeopleFromMemberships = async (
         }
       }
 
-      const fallbackName = ms.displayName || (ms.firstName ? `${ms.firstName} ${ms.lastName || ''}`.trim() : '');
-      const name = profile
-        ? `${profile.firstName} ${profile.lastName}`.trim()
-        : fallbackName || (uid.includes('@') ? uid : 'משתמש ללא פרופיל');
+      const msName = String(ms.displayName || '').trim() || (ms.firstName ? `${ms.firstName} ${ms.lastName || ''}`.trim() : '');
+      const profileName = profile ? `${profile.firstName || ''} ${profile.lastName || ''}`.trim() : '';
+      const name = msName || profileName || (uid.includes('@') ? uid : 'משתמש ללא פרופיל');
 
-      const rawPhone = includeSensitive ? String(profile?.primaryPhone || ms.phone || '').trim() : '';
+      const rawPhone = includeSensitive ? String(ms.phone || profile?.primaryPhone || '').trim() : '';
       const phone = rawPhone ? (normalizePhone(rawPhone) || rawPhone) : '';
-      const medicalNotes = includeSensitive ? (profile?.medicalNotes || ms.medicalNotes || ms.notes || '') : '';
+      const medicalNotes = includeSensitive ? (ms.notes || ms.medicalNotes || profile?.medicalNotes || '') : '';
 
       return {
         id: uid,
         clubId: ms.clubId,
         name,
-        firstName: profile?.firstName || ms.firstName || '',
-        lastName: profile?.lastName || ms.lastName || '',
-        gender: profile?.gender || ms.gender || Gender.MALE,
+        firstName: ms.firstName || profile?.firstName || '',
+        lastName: ms.lastName || profile?.lastName || '',
+        gender: ms.gender || profile?.gender || Gender.MALE,
         role: ms.role || Role.MEMBER,
         rank: ms.rank || 3,
-        isSkipper: Boolean(profile?.isSkipper || ms.isSkipper),
+        isSkipper: typeof ms.isSkipper === 'boolean' ? ms.isSkipper : Boolean(profile?.isSkipper),
         attendanceCount: typeof ms.attendanceCount === 'number' ? ms.attendanceCount : 0,
         lastAttendedAt: ms.lastAttendedAt || undefined,
         activityHistory: Array.isArray(ms.activityHistory) ? ms.activityHistory : [],

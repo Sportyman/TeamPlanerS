@@ -1,3 +1,3 @@
-export const APP_VERSION = '6.3.98';
+export const APP_VERSION = '6.3.99';
 export const LAST_COMMIT_MESSAGE =
-  'fix(firestore): force long-polling transport with 20s timeout and auto-reconnect on online to prevent unavailable backend errors';
+  'fix(people): fix mobile left-edge clipping in PeopleTable, switch rank to dropdown, and persist edits in PeopleManagementView';
