@@ -72,6 +72,12 @@ export default defineConfig({
     host: '0.0.0.0',
     allowedHosts: true,
     hmr: process.env.DISABLE_HMR !== 'true',
+    watch: {
+      ignored: ['**/dist/**', '**/.aistudio/**', '**/.git/**', '**/app/**', '**/public/assets/aistudio/**'],
+    },
+  },
+  optimizeDeps: {
+    entries: ['index.html'],
   },
   build: {
     outDir: 'dist',

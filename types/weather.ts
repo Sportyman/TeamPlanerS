@@ -2,6 +2,8 @@ export type WindUnit = 'KN' | 'KMH';
 
 export type SeaAlertAction = 'RECOMMEND_CANCEL' | 'RECOMMEND_RELOCATE';
 
+export type DayPhase = 'DAY' | 'DAWN' | 'DUSK' | 'NIGHT';
+
 export interface ClubWeatherConfig {
   enabled: boolean;
   maxWaveCm: number;
@@ -30,6 +32,8 @@ export interface HourlyMarinePoint {
   temperatureC: number | null;
   weatherCode: number | null;
   precipProbPct: number | null;
+  isDay?: boolean | null;
+  dayPhase?: DayPhase | null;
 }
 
 export type SeaSafetyStatus = 'SAFE' | 'CAUTION' | 'EXCEEDED' | 'OUT_OF_RANGE' | 'UNAVAILABLE';
@@ -69,6 +73,9 @@ export interface SessionWeatherSummary {
   windDirectionDeg: number | null;
   avgTempC: number | null;
   maxPrecipProbPct: number | null;
+  weatherCode?: number | null;
+  isDay?: boolean | null;
+  dayPhase?: DayPhase | null;
   weatherLabel: string;
   hourlyWindow: HourlyMarinePoint[];
   evaluation: SeaAlertEvaluation;

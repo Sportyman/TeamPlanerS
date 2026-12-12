@@ -1,6 +1,7 @@
 import { Club, ClubLocation } from '../../types';
 import { ClubWeatherConfig, HourlyMarinePoint, SeaAlertEvaluation, SessionWeatherSummary } from '../../types/weather';
 import { COASTAL_PRESET_COORDS, formatWindUnitLabel, getWmoWeatherLabelHe, toWindUnitValue } from './weatherDefaults';
+import { pickPeakSeverityWeatherCode } from './weatherConditionFormat';
 import { computeNextClubSession, formatDisplayDateHe } from '../scheduleService';
 import { analyzeSeaConditionsTrends } from './seaTrendAnalyzer';
 import { ActivityWeatherProfile, resolveActivityWeatherProfile } from './activityWeatherProfiles';
@@ -105,7 +106,7 @@ export const evaluateSessionWeather = (params: {
       locationName: target.locationName, lat: target.lat || 0, lng: target.lng || 0,
       isOneOffLocation: target.isOneOffLocation, isForecastLimitedRange: true,
       peakWaveCm: null, wavePeriodSec: null, waveDirectionDeg: null, peakWindKmh: null, peakGustsKmh: null,
-      windDirectionDeg: null, avgTempC: null, maxPrecipProbPct: null, weatherLabel: 'מחוץ לטווח התחזית',
+      windDirectionDeg: null, avgTempC: null, maxPrecipProbPct: null, weatherCode: null, isDay: null, dayPhase: null, weatherLabel: 'מחוץ לטווח התחזית',
       hourlyWindow: [], fetchedAtIso,
       evaluation: {
         status: 'OUT_OF_RANGE', reasons: [],
@@ -176,13 +177,18 @@ export const evaluateSessionWeather = (params: {
         recommendationBody: isFlatSea ? 'ים פלטה · תנאים נוחים לקיום הפעילות במועדון.' : 'תנאים נוחים לקיום הפעילות במועדון.',
       };
 
+  const windowWeatherCode = pickPeakSeverityWeatherCode(windowPoints.map((p) => p.weatherCode)) ?? repPoint.weatherCode ?? null;
+  const windowIsDay = windowPoints.some((p) => p.isDay === true) ? true : (repPoint.isDay ?? null);
+  const windowDayPhase = windowPoints.some((p) => p.dayPhase === 'DAY') ? 'DAY' : (repPoint.dayPhase ?? null);
+
   return {
     targetDate: target.targetDate, displayDate: target.displayDate, startTime: target.startTime, endTime: target.endTime,
     locationName: target.locationName, lat: target.lat || 0, lng: target.lng || 0,
     isOneOffLocation: target.isOneOffLocation, isForecastLimitedRange: false,
     peakWaveCm, wavePeriodSec: repPoint.wavePeriodSec, waveDirectionDeg: repPoint.waveDirectionDeg,
     peakWindKmh, peakGustsKmh, windDirectionDeg: repPoint.windDirectionDeg,
-    avgTempC, maxPrecipProbPct, weatherLabel: getWmoWeatherLabelHe(repPoint.weatherCode),
+    avgTempC, maxPrecipProbPct, weatherCode: windowWeatherCode, isDay: windowIsDay, dayPhase: windowDayPhase,
+    weatherLabel: getWmoWeatherLabelHe(windowWeatherCode, windowIsDay, windowDayPhase),
     hourlyWindow: dayPoints.filter((p) => {
       const h = Number(p.isoHour.slice(11, 13));
       return h >= Math.max(5, startH - 1) && h <= Math.min(22, endH + 2);

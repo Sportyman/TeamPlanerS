@@ -2,6 +2,7 @@ import React from 'react';
 import { Compass, RefreshCw, Thermometer, Waves, Wind } from 'lucide-react';
 import { useMarinaWeather } from '../../hooks/useMarinaWeather';
 import { MarinaWeatherSnapshot } from '../../services/weather/marinaWeatherService';
+import { WeatherConditionIcon } from './WeatherConditionIcon';
 import {
   getTempMetricTheme,
   getWaveMetricTheme,
@@ -103,7 +104,7 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3 text-center tabular-nums">
         {/* Wind 3D Block */}
         <div
-          className={`rounded-2xl px-2.5 py-3 border border-b-[4px] flex flex-col items-center justify-between ${windTheme.cardClass}`}
+          className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${windTheme.cardClass}`}
         >
           <div
             className={`w-8 h-8 rounded-xl bg-gradient-to-b ${windTheme.iconBgClass} text-white ${windTheme.iconShadowClass} flex items-center justify-center mb-1.5`}
@@ -115,15 +116,22 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
             {weather.windKnots !== null ? weather.windKnots : '—'}
             <span className="font-sans text-[11px] font-bold text-slate-500 mr-1">קשר</span>
           </div>
-          <div className="text-[11px] font-semibold text-slate-600 flex items-center justify-center gap-1 mt-1 truncate max-w-full">
-            <Compass size={11} className={`${windTheme.accentTextClass} shrink-0`} />
-            <span className="truncate">{weather.windDirectionHe}</span>
+          <div className="mt-1 flex flex-col items-center max-w-full leading-tight">
+            <div className="text-[11px] font-semibold text-slate-700 flex items-center justify-center gap-1 max-w-full">
+              <Compass size={11} className={`${windTheme.accentTextClass} shrink-0`} />
+              <span>{weather.windDirectionHe}</span>
+            </div>
+            {weather.gustKnots !== null && (
+              <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">
+                משבים {weather.gustKnots} ק׳
+              </span>
+            )}
           </div>
         </div>
 
         {/* Waves 3D Block */}
         <div
-          className={`rounded-2xl px-2.5 py-3 border border-b-[4px] flex flex-col items-center justify-between ${waveTheme.cardClass}`}
+          className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${waveTheme.cardClass}`}
         >
           <div
             className={`w-8 h-8 rounded-xl bg-gradient-to-b ${waveTheme.iconBgClass} text-white ${waveTheme.iconShadowClass} flex items-center justify-center mb-1.5`}
@@ -135,13 +143,13 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
             {weather.waveHeightCm !== null ? weather.waveHeightCm : '—'}
             <span className="font-sans text-[11px] font-bold text-slate-500 mr-1">ס״מ</span>
           </div>
-          <div className="mt-1 flex flex-col items-center max-w-full">
+          <div className="mt-1 flex flex-col items-center max-w-full leading-tight">
             {weather.isFlatSea === true && (
-              <span className="text-[11px] font-extrabold leading-tight truncate max-w-full text-emerald-700">
+              <span className="text-[11px] font-extrabold leading-tight text-emerald-700">
                 ים פלטה
               </span>
             )}
-            <span className="text-[10px] font-medium text-slate-500 truncate max-w-full">
+            <span className="text-[10px] font-medium text-slate-500">
               {weather.wavePeriodSec !== null ? `מחזור ${weather.wavePeriodSec} שנ׳` : 'מצב ים'}
             </span>
           </div>
@@ -149,7 +157,7 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
 
         {/* Temperature 3D Block */}
         <div
-          className={`rounded-2xl px-2.5 py-3 border border-b-[4px] flex flex-col items-center justify-between ${tempTheme.cardClass}`}
+          className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${tempTheme.cardClass}`}
         >
           <div
             className={`w-8 h-8 rounded-xl bg-gradient-to-b ${tempTheme.iconBgClass} text-white ${tempTheme.iconShadowClass} flex items-center justify-center mb-1.5`}
@@ -160,8 +168,21 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
           <div className="font-mono text-xl font-extrabold text-slate-900 leading-tight mt-0.5">
             {weather.tempC !== null ? `${weather.tempC}°` : '—'}
           </div>
-          <div className="text-[11px] font-semibold text-slate-600 mt-1 truncate max-w-full">
-            {weather.gustKnots !== null ? `משבים ${weather.gustKnots} ק׳` : 'תנאי שטח'}
+          <div className="mt-1 flex flex-col items-center max-w-full leading-tight">
+            <div className="text-[11px] font-bold text-slate-700 flex items-center justify-center gap-1 max-w-full">
+              <WeatherConditionIcon
+                code={weather.weatherCode}
+                isDay={weather.isDay}
+                dayPhase={weather.dayPhase}
+                size={13}
+              />
+              <span>{weather.weatherLabel}</span>
+            </div>
+            {weather.precipProbPct !== null && weather.precipProbPct >= 15 && (
+              <span className="text-[10px] font-semibold text-sky-700">
+                {weather.precipProbPct}% סיכוי לגשם
+              </span>
+            )}
           </div>
         </div>
       </div>

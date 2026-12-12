@@ -1,4 +1,5 @@
 import { ClubWeatherConfig, WindUnit } from '../../types/weather';
+import { getWeatherConditionInfo } from './weatherConditionFormat';
 
 export const kmhToKnots = (kmh: number): number => Math.round((kmh / 1.852) * 10) / 10;
 export const knotsToKmh = (knots: number): number => Math.round(knots * 1.852 * 10) / 10;
@@ -55,18 +56,11 @@ export const getCompassDirectionHe = (deg: number | null): string => {
   return dirs[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
 };
 
-export const getWmoWeatherLabelHe = (code: number | null): string => {
-  if (code === null || !Number.isFinite(code)) return 'נתוני מזג אוויר';
-  if (code === 0) return 'בהיר';
-  if (code <= 2) return 'מעונן חלקית';
-  if (code === 3) return 'מעונן';
-  if (code === 45 || code === 48) return 'ערפל / אובך';
-  if (code >= 51 && code <= 67) return 'טפטוף / גשם קל';
-  if (code >= 71 && code <= 77) return 'משקעים';
-  if (code >= 80 && code <= 82) return 'ממטרי גשם';
-  if (code >= 95) return 'סופת רעמים';
-  return 'מעונן';
-};
+export const getWmoWeatherLabelHe = (
+  code: number | null,
+  isDay?: boolean | null,
+  dayPhase?: import('../../types/weather').DayPhase | null
+): string => getWeatherConditionInfo(code, isDay, dayPhase).label;
 
 export const extractPollTargetDate = (question?: string, createdAtMs?: number): string | undefined => {
   if (!question) return undefined;

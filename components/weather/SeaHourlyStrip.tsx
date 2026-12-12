@@ -2,8 +2,10 @@ import React, { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, TrendingDown, TrendingUp } from 'lucide-react';
 import { HourlyMarinePoint, SeaAlertEvaluation, SeaTrendNotice, WindUnit } from '../../types/weather';
 import { toWindUnitValue } from '../../services/weather/weatherDefaults';
+import { getWeatherConditionInfo } from '../../services/weather/weatherConditionFormat';
 import { summarizeHourlyWindowTrends } from '../../services/weather/seaHourlyTrend';
 import { ActivityWeatherProfile } from '../../services/weather/activityWeatherProfiles';
+import { WeatherConditionIcon } from './WeatherConditionIcon';
 
 interface SeaHourlyStripProps {
   hourlyWindow: HourlyMarinePoint[];
@@ -121,7 +123,13 @@ export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
                     <div className="text-xs font-bold text-slate-900 whitespace-nowrap">{w !== null ? `רוח: ${w} ${unitLabel}` : 'רוח: —'}</div>
                     {g !== null && <div className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">{`משבים: ${g} ${unitLabel}`}</div>}
                   </div>
-                  {pt.temperatureC !== null && <div className="text-[11px] font-bold text-slate-500">{pt.temperatureC}°</div>}
+                  <div className="flex items-center gap-1 text-[11px] font-bold text-slate-600 truncate">
+                    <WeatherConditionIcon code={pt.weatherCode} isDay={pt.isDay} dayPhase={pt.dayPhase} size={12} />
+                    <span className="truncate">
+                      {pt.temperatureC !== null ? `${Math.round(pt.temperatureC)}° · ` : ''}
+                      {getWeatherConditionInfo(pt.weatherCode, pt.isDay, pt.dayPhase).shortLabel}
+                    </span>
+                  </div>
                 </div>
               );
             })}
