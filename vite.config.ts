@@ -1,6 +1,5 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { VitePWA } from 'vite-plugin-pwa';
 
 const VIRTUAL_PWA_ID = 'virtual:pwa-register';
 const RESOLVED_VIRTUAL_PWA_ID = '\0' + VIRTUAL_PWA_ID;
@@ -17,8 +16,9 @@ const devPwaStubPlugin = (): Plugin => ({
   },
 });
 
-const createPwaPlugin = () =>
-  VitePWA({
+const createPwaPlugin = async () => {
+  const { VitePWA } = await import('vite-plugin-pwa');
+  return VitePWA({
     registerType: 'autoUpdate',
     includeAssets: [
       'assets/etgarim-logo.png',
@@ -79,13 +79,18 @@ const createPwaPlugin = () =>
       type: 'module',
     },
   });
+};
 
 export default defineConfig(({ command }) => ({
   plugins: [react(), command === 'build' ? createPwaPlugin() : devPwaStubPlugin()],
+  css: {
+    devSourcemap: false,
+  },
   server: {
     port: 3000,
     host: '0.0.0.0',
     allowedHosts: true,
+    preTransformRequests: false,
     hmr: process.env.DISABLE_HMR !== 'true',
     watch: {
       ignored: [
@@ -95,12 +100,13 @@ export default defineConfig(({ command }) => ({
         '**/.git/**',
         '**/.vite/**',
         '**/app/**',
-        '**/public/assets/**',
+        '**/public/**',
       ],
     },
   },
   optimizeDeps: {
     noDiscovery: true,
+    holdUntilCrawlEnd: false,
     include: [
       'react',
       'react-dom',
