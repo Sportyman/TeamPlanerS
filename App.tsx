@@ -1,18 +1,20 @@
-import React, { useEffect, useRef } from 'react';
+import React, { Suspense, lazy, useEffect, useRef } from 'react';
 import { HashRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
 import { useAppStore } from './store';
-import { Dashboard } from './components/Dashboard';
-import { SessionManager } from './components/SessionManager';
-import { WhatsAppDashboardView } from './components/whatsapp/WhatsAppDashboardView';
-import { WhatsAppGroupPairingPage } from './pages/WhatsAppGroupPairingPage';
 import { Login } from './components/Login';
 import { LandingPage } from './components/LandingPage';
-import { SuperAdminDashboard } from './components/SuperAdminDashboard';
-import { PublicPairingView } from './components/PublicPairingView';
-import { ProfileSetup } from './components/profile/ProfileSetup';
-import { RegistrationStatus } from './components/profile/RegistrationStatus';
-import { InviteLanding } from './components/invites/InviteLanding';
 import { AuthGuard } from './components/auth/AuthGuard';
+
+const Dashboard = lazy(() => import('./components/Dashboard').then((m) => ({ default: m.Dashboard })));
+const SessionManager = lazy(() => import('./components/SessionManager').then((m) => ({ default: m.SessionManager })));
+const WhatsAppDashboardView = lazy(() => import('./components/whatsapp/WhatsAppDashboardView').then((m) => ({ default: m.WhatsAppDashboardView })));
+const WhatsAppGroupPairingPage = lazy(() => import('./pages/WhatsAppGroupPairingPage').then((m) => ({ default: m.WhatsAppGroupPairingPage })));
+const SuperAdminDashboard = lazy(() => import('./components/SuperAdminDashboard').then((m) => ({ default: m.SuperAdminDashboard })));
+const PublicPairingView = lazy(() => import('./components/PublicPairingView').then((m) => ({ default: m.PublicPairingView })));
+const ProfileSetup = lazy(() => import('./components/profile/ProfileSetup').then((m) => ({ default: m.ProfileSetup })));
+const RegistrationStatus = lazy(() => import('./components/profile/RegistrationStatus').then((m) => ({ default: m.RegistrationStatus })));
+const InviteLanding = lazy(() => import('./components/invites/InviteLanding').then((m) => ({ default: m.InviteLanding })));
+const TempScreenAtlasPage = lazy(() => import('./pages/TempScreenAtlasPage').then((m) => ({ default: m.TempScreenAtlasPage }))); // TEMP_ATLAS_REMOVE
 import { MainLayout } from './components/layout/MainLayout';
 import { LoadingScreen } from './components/layout/LoadingScreen';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
@@ -137,21 +139,24 @@ const App: React.FC = () => {
 
   return (
     <Router>
-      <Routes>
-        <Route path="/" element={<LandingPage onLockSplash={lockNow} />} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/join/:token" element={<InviteLanding />} />
-        <Route path="/share/:shareId" element={<PublicPairingView />} />
-        <Route path="/share" element={<PublicPairingView />} />
-        <Route path="/registration-status" element={<AuthGuard requireProfile={false} requiredLevel={AccessLevel.NONE}><RegistrationStatus /></AuthGuard>} />
-        <Route path="/profile-setup" element={<AuthGuard requireProfile={false} requiredLevel={AccessLevel.NONE}><ProfileSetup /></AuthGuard>} />
-        <Route path="/super-admin" element={<AuthGuard requiredLevel={AccessLevel.SUPER_ADMIN}><AppContent skipClubLoading><SuperAdminDashboard /></AppContent></AuthGuard>} />
-        <Route path="/app" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><SessionManager /></AppContent></AuthGuard>} />
-        <Route path="/app/whatsapp" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><WhatsAppDashboardView /></AppContent></AuthGuard>} />
-        <Route path="/app/whatsapp/pairing" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><WhatsAppGroupPairingPage /></AppContent></AuthGuard>} />
-        <Route path="/app/manage" element={<AuthGuard requiredLevel={AccessLevel.CLUB_ADMIN}><AppContent><Dashboard /></AppContent></AuthGuard>} />
-        <Route path="*" element={<Navigate to="/" />} />
-      </Routes>
+      <Suspense fallback={<LoadingScreen message="טוען מסך..." />}>
+        <Routes>
+          <Route path="/" element={<LandingPage onLockSplash={lockNow} />} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/join/:token" element={<InviteLanding />} />
+          <Route path="/share/:shareId" element={<PublicPairingView />} />
+          <Route path="/share" element={<PublicPairingView />} />
+          <Route path="/registration-status" element={<AuthGuard requireProfile={false} requiredLevel={AccessLevel.NONE}><RegistrationStatus /></AuthGuard>} />
+          <Route path="/profile-setup" element={<AuthGuard requireProfile={false} requiredLevel={AccessLevel.NONE}><ProfileSetup /></AuthGuard>} />
+          <Route path="/super-admin" element={<AuthGuard requiredLevel={AccessLevel.SUPER_ADMIN}><AppContent skipClubLoading><SuperAdminDashboard /></AppContent></AuthGuard>} />
+          <Route path="/app" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><SessionManager /></AppContent></AuthGuard>} />
+          <Route path="/app/whatsapp" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><WhatsAppDashboardView /></AppContent></AuthGuard>} />
+          <Route path="/app/whatsapp/pairing" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><WhatsAppGroupPairingPage /></AppContent></AuthGuard>} />
+          <Route path="/app/manage" element={<AuthGuard requiredLevel={AccessLevel.CLUB_ADMIN}><AppContent><Dashboard /></AppContent></AuthGuard>} />
+          <Route path="/app/temp-atlas" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent skipClubLoading><TempScreenAtlasPage /></AppContent></AuthGuard>} /> {/* TEMP_ATLAS_REMOVE */}
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </Suspense>
       {showSplash && (
         <SeaSplitLockScreen
           resetSignal={resetSignal}

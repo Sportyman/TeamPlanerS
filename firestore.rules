@@ -269,7 +269,8 @@ service cloud.firestore {
     }
 
     match /bot_metadata/{docId} {
-      allow read, write: if false;
+      allow get: if isAnyApprovedStaff() && docId in ['status', 'heartbeat'];
+      allow list, write: if false;
     }
 
     match /staff_index/{uid} {

@@ -4,15 +4,18 @@ import { useAppStore } from '../../store';
 import { Notification, NotificationAction } from '../../store/slices/createNotificationSlice';
 import { usePermissions } from '../../hooks/usePermissions';
 import { confirmAction } from '../../store/useConfirmStore';
-import { LogOut, Menu, X, LayoutGrid, Calendar, Shield, Sparkles, Home, ChevronLeft, Cloud, RefreshCw, Bell, User, Clock, MessageSquare, Link2 } from 'lucide-react';
+import { LogOut, Menu, X, LayoutGrid, Calendar, Shield, Sparkles, Home, ChevronLeft, Bell, User, Clock, MessageSquare, Link2 } from 'lucide-react';
 import { forceFullSync } from '../../services/syncService';
 import { subscribeToClubNotifications } from '../../services/notificationService';
 import { useBackgroundVoteAlerts } from '../../hooks/useBackgroundVoteAlerts';
+import { useBotStatus } from '../../hooks/useBotStatus';
 import { GlobalVoteAlertsBar } from '../whatsapp/GlobalVoteAlertsBar';
 import { BrandHeaderLink } from '../common/BrandHeaderLink';
 import { TempScreenshotButton } from '../common/TempScreenshotButton';
 import { TempLogButton } from '../common/TempLogButton';
+import { TempAtlasButton } from '../tempAtlas/TempAtlasButton'; // TEMP_ATLAS_REMOVE
 import { PWAInstallButton } from '../common/PWAInstallButton';
+import { CloudSyncBotButton } from './CloudSyncBotButton';
 
 const resolveNotificationTarget = (n: Notification): NotificationAction | null => {
   if (n.action?.to) return n.action;
@@ -42,10 +45,11 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
     logout, activeClub, clubs, people, sessions, syncStatus, user, userProfile,
     addNotification, clearUnread, notifications, unreadCount, voteAlertsByClub, clearVoteAlerts,
   } = useAppStore();
-  const { isSuperAdmin, isClubAdmin } = usePermissions();
+  const { isSuperAdmin, isClubAdmin, isStaff } = usePermissions();
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isNotifOpen, setIsNotifOpen] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  const { statusInfo: botStatus, nowMs: botNowMs, refreshBotStatus } = useBotStatus(Boolean(user?.uid && (isStaff || isSuperAdmin)));
   const navigate = useNavigate();
   const location = useLocation();
   const mountedAtRef = useRef<number>(Date.now());
@@ -90,7 +94,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
     if (isRefreshing) return;
     setIsRefreshing(true);
     try {
-      await forceFullSync(user?.uid, activeClub);
+      await Promise.all([forceFullSync(user?.uid, activeClub), refreshBotStatus()]);
     } finally {
       setIsRefreshing(false);
     }
@@ -112,6 +116,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
           <NavLink to="/app/whatsapp/pairing" icon={<Link2 size={18} />} text="שיוך קבוצת וואטסאפ" />
           {isClubAdmin && <><NavLink to="/app/manage" icon={<LayoutGrid size={18} />} text="ניהול חוג" /><NavLink to="/app/manage?view=INVITES" icon={<Sparkles size={18} />} text="לינקים וצירוף" /></>}
           {isSuperAdmin && <><div className="h-px bg-slate-100 my-3" /><NavLink to="/super-admin" icon={<Shield size={18} />} text="ניהול מערכת" /></>}
+          <NavLink to="/app/temp-atlas" icon={<LayoutGrid size={18} />} text="מפת כל העמודים (זמני)" /> {/* TEMP_ATLAS_REMOVE */}
           <div className="pt-1"><PWAInstallButton variant="menu" onAfterTrigger={() => setIsMenuOpen(false)} /></div>
         </div>
         <div className="p-3 border-t border-slate-100 bg-slate-50 space-y-1">
@@ -128,6 +133,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
               <BrandHeaderLink subtitle={currentClub?.label} />
               <TempScreenshotButton />
               <TempLogButton />
+              <TempAtlasButton /> {/* TEMP_ATLAS_REMOVE */}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
@@ -166,16 +172,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
                 )}
               </div>
 
-              <button
-                type="button"
-                onClick={handleManualSync}
-                disabled={isRefreshing}
-                title="רענן וסנכרן נתונים מחדש"
-                className="min-h-[40px] flex items-center gap-1.5 px-3 rounded-xl tile-3d text-xs font-bold text-slate-700 whitespace-nowrap"
-              >
-                {isRefreshing || syncStatus === 'SYNCING' ? <RefreshCw size={14} className="animate-spin text-brand-600" /> : <Cloud size={14} className="text-emerald-600" />}
-                <span className="hidden sm:inline">{isRefreshing ? 'מסנכרן...' : 'סנכרן'}</span>
-              </button>
+              <CloudSyncBotButton isSyncing={isRefreshing || syncStatus === 'SYNCING'} botStatus={botStatus} nowMs={botNowMs} onSync={handleManualSync} />
 
               {user?.photoURL ? <img src={user.photoURL} alt={firstName} className="w-8 h-8 rounded-full border border-sky-200 hidden sm:block" /> : <div className="w-8 h-8 bg-sky-100 text-brand-700 rounded-full hidden sm:flex items-center justify-center"><User size={15} /></div>}
             </div>

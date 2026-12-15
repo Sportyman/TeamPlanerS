@@ -10,6 +10,7 @@ import { InventorySelector } from './session/InventorySelector';
 import { LoadingScreen } from './layout/LoadingScreen';
 import { UpcomingSessionBanner } from './schedule/UpcomingSessionBanner';
 import { VoteAlertsBanner } from './whatsapp/VoteAlertsBanner';
+import { UnlinkedGroupNotice } from './whatsapp/UnlinkedGroupNotice';
 import { SeaForecastBanner } from './weather/SeaForecastBanner';
 import { MarinaWeatherCard } from './weather/MarinaWeatherCard';
 import { useWhatsAppPolls } from '../hooks/useWhatsAppPolls';
@@ -128,6 +129,14 @@ export const SessionManager: React.FC = () => {
           </button>
         )}
       </div>
+
+      {!whatsappState.isLoading && !whatsappState.error && whatsappState.clubConfig.linkedGroups.length === 0 && (
+        <UnlinkedGroupNotice
+          availableGroups={whatsappState.availableGroups}
+          onLinkGroup={whatsappState.linkClubGroup}
+          onRetry={whatsappState.retry}
+        />
+      )}
 
       {step !== 3 && <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />}
 

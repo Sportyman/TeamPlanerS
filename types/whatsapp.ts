@@ -166,3 +166,11 @@ export interface PollManageActions {
   onRestorePolls: (pollIds: string[]) => Promise<void>;
   onDeletePollsPermanent: (polls: PollEvent[]) => Promise<void>;
 }
+
+export type BotStatusState = 'ONLINE' | 'OFFLINE' | 'UNKNOWN';
+
+export interface BotStatusInfo {
+  state: BotStatusState;
+  lastSeenMs: number | null;
+  detail?: string;
+}

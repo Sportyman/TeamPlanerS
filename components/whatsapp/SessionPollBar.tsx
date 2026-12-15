@@ -68,13 +68,17 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
     setShowModeChoice(false); setShowRosterModal(false); setShowLinkModal(false); setShowManageModal(true);
   };
 
-  if (isLoading || error || linkedGroups.length === 0 || polls.length === 0 || !activePoll || !summary) {
+  if (!isLoading && !error && linkedGroups.length === 0) {
+    return null;
+  }
+
+  if (isLoading || error || polls.length === 0 || !activePoll || !summary) {
     return (
       <SessionPollEmptyStates
-        isLoading={isLoading} error={error} linkedGroups={linkedGroups} availableGroups={availableGroups}
+        isLoading={isLoading} error={error} linkedGroups={linkedGroups}
         activeClub={activeClub} mappings={mappings} people={people} syncCandidates={syncCandidates}
         pollManage={pollManage} pendingReviewCount={pendingReviewCount} showRosterModal={showRosterModal} showManageModal={showManageModal}
-        onRetry={onRetry} onLinkGroup={onLinkGroup} onOpenRoster={openRosterModal} onOpenManage={openManageModal}
+        onRetry={onRetry} onOpenRoster={openRosterModal} onOpenManage={openManageModal}
         onOpenQuickReview={onOpenQuickReview}
         onCloseRoster={() => setShowRosterModal(false)} onCloseManage={() => setShowManageModal(false)}
         onConfirmCandidate={onConfirmCandidate} onImportRoster={onImportRoster} onUpdatePersonRole={onUpdatePersonRole}
@@ -93,43 +97,55 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
     <div className="border border-slate-200 rounded-2xl p-3.5 sm:p-4 bg-white space-y-3">
       <PollSelectorDropdown polls={polls} activePoll={activePoll} onSelectPoll={onSelectPoll} pollManage={pollManage} onOpenManage={openManageModal} />
 
-      <div className="flex items-center gap-1.5 sm:gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 sm:gap-2 flex-nowrap shrink-0">
+      <div className="space-y-2 sm:space-y-0 sm:flex sm:items-center sm:flex-wrap sm:gap-2">
+        <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             disabled={!hasPendingSync}
             onClick={handleLoadClick}
             title={hasPendingSync ? 'טען שינויי נוכחות מהסקר' : 'הנוכחות כבר מסונכרנת עם הסקר'}
             className={hasPendingSync
-              ? 'px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors min-h-[36px] whitespace-nowrap'
-              : 'px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap cursor-default opacity-80'}
+              ? 'flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors min-h-[40px] whitespace-nowrap'
+              : 'flex-1 sm:flex-initial px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] whitespace-nowrap cursor-default opacity-80'}
           >
-            <Download size={14} /> <span>{hasPendingSync ? `טען מהסקר (${pendingSyncCount})` : 'טען מהסקר'}</span>
+            <Download size={14} className="shrink-0" />
+            <span className="truncate">{hasPendingSync ? `טען מהסקר (${pendingSyncCount})` : 'טען מהסקר'}</span>
           </button>
           <button
             type="button"
             onClick={onRetry}
             title="רענן נתוני סקר"
             aria-label="רענן נתוני סקר"
-            className="p-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center min-h-[36px] min-w-[36px] shrink-0 transition-colors"
+            className="px-3 sm:px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] shrink-0 text-xs font-bold transition-colors"
           >
             <RefreshCw size={14} />
+            <span className="sm:hidden">רענן</span>
           </button>
         </div>
-        {pendingReviewCount > 0 && onOpenQuickReview && (
-          <button
-            type="button"
-            onClick={onOpenQuickReview}
-            className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-xs font-extrabold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap shrink-0 transition-colors"
-          >
-            <ClipboardCheck size={14} className="text-amber-700 shrink-0" />
-            <span>דורשים הגדרה ({pendingReviewCount})</span>
-          </button>
-        )}
-        {counts.unmappedAttending > 0 && (
-          <button type="button" onClick={openLinkModal} className="px-2.5 sm:px-3 py-1.5 rounded-xl border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 text-xs font-bold flex items-center gap-1.5 min-h-[36px] whitespace-nowrap shrink-0">
-            <UserCheck size={14} /> <span>זהה לא משויכים ({counts.unmappedAttending})</span>
-          </button>
+
+        {(Boolean(pendingReviewCount > 0 && onOpenQuickReview) || counts.unmappedAttending > 0) && (
+          <div className={`grid gap-2 w-full sm:w-auto sm:flex sm:items-center ${pendingReviewCount > 0 && onOpenQuickReview && counts.unmappedAttending > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+            {pendingReviewCount > 0 && onOpenQuickReview && (
+              <button
+                type="button"
+                onClick={onOpenQuickReview}
+                className="w-full sm:w-auto px-2.5 sm:px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[40px] whitespace-nowrap transition-colors min-w-0"
+              >
+                <ClipboardCheck size={14} className="text-amber-700 shrink-0" />
+                <span className="truncate">דורשים הגדרה ({pendingReviewCount})</span>
+              </button>
+            )}
+            {counts.unmappedAttending > 0 && (
+              <button
+                type="button"
+                onClick={openLinkModal}
+                className="w-full sm:w-auto px-2.5 sm:px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] whitespace-nowrap transition-colors min-w-0"
+              >
+                <UserCheck size={14} className="shrink-0" />
+                <span className="truncate">זהה לא משויכים ({counts.unmappedAttending})</span>
+              </button>
+            )}
+          </div>
         )}
       </div>
 
