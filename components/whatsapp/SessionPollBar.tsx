@@ -97,7 +97,7 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
     <div className="border border-slate-200 rounded-2xl p-3.5 sm:p-4 bg-white space-y-3">
       <PollSelectorDropdown polls={polls} activePoll={activePoll} onSelectPoll={onSelectPoll} pollManage={pollManage} onOpenManage={openManageModal} />
 
-      <div className="space-y-2 sm:space-y-0 sm:flex sm:items-center sm:flex-wrap sm:gap-2">
+      <div className="space-y-1.5 sm:space-y-0 sm:flex sm:items-center sm:flex-wrap sm:gap-2">
         <div className="flex items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
@@ -105,44 +105,44 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
             onClick={handleLoadClick}
             title={hasPendingSync ? 'טען שינויי נוכחות מהסקר' : 'הנוכחות כבר מסונכרנת עם הסקר'}
             className={hasPendingSync
-              ? 'flex-1 sm:flex-initial px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors min-h-[40px] whitespace-nowrap'
-              : 'flex-1 sm:flex-initial px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] whitespace-nowrap cursor-default opacity-80'}
+              ? 'flex-1 sm:flex-initial px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors min-h-[34px] whitespace-nowrap'
+              : 'flex-1 sm:flex-initial px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-100 text-slate-400 text-xs font-bold flex items-center justify-center gap-1.5 min-h-[34px] whitespace-nowrap cursor-default opacity-80'}
           >
-            <Download size={14} className="shrink-0" />
-            <span className="truncate">{hasPendingSync ? `טען מהסקר (${pendingSyncCount})` : 'טען מהסקר'}</span>
+            <Download size={13} className="shrink-0" />
+            <span>{hasPendingSync ? `טען מהסקר (${pendingSyncCount})` : 'טען מהסקר'}</span>
           </button>
           <button
             type="button"
             onClick={onRetry}
             title="רענן נתוני סקר"
             aria-label="רענן נתוני סקר"
-            className="px-3 sm:px-2.5 py-2 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center gap-1.5 min-h-[40px] min-w-[40px] shrink-0 text-xs font-bold transition-colors"
+            className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-slate-600 hover:text-slate-900 hover:bg-slate-50 flex items-center justify-center gap-1.5 min-h-[34px] min-w-[34px] shrink-0 text-xs font-bold transition-colors"
           >
-            <RefreshCw size={14} />
+            <RefreshCw size={13} />
             <span className="sm:hidden">רענן</span>
           </button>
         </div>
 
         {(Boolean(pendingReviewCount > 0 && onOpenQuickReview) || counts.unmappedAttending > 0) && (
-          <div className={`grid gap-2 w-full sm:w-auto sm:flex sm:items-center ${pendingReviewCount > 0 && onOpenQuickReview && counts.unmappedAttending > 0 ? 'grid-cols-2' : 'grid-cols-1'}`}>
+          <div className="flex flex-wrap items-center gap-1.5 w-full sm:w-auto">
             {pendingReviewCount > 0 && onOpenQuickReview && (
               <button
                 type="button"
                 onClick={onOpenQuickReview}
-                className="w-full sm:w-auto px-2.5 sm:px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[40px] whitespace-nowrap transition-colors min-w-0"
+                className="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[30px] sm:min-h-[32px] whitespace-nowrap transition-colors"
               >
-                <ClipboardCheck size={14} className="text-amber-700 shrink-0" />
-                <span className="truncate">דורשים הגדרה ({pendingReviewCount})</span>
+                <ClipboardCheck size={13} className="text-amber-700 shrink-0" />
+                <span>דורשים הגדרה ({pendingReviewCount})</span>
               </button>
             )}
             {counts.unmappedAttending > 0 && (
               <button
                 type="button"
                 onClick={openLinkModal}
-                className="w-full sm:w-auto px-2.5 sm:px-3 py-2 rounded-xl border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 min-h-[40px] whitespace-nowrap transition-colors min-w-0"
+                className="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 min-h-[30px] sm:min-h-[32px] whitespace-nowrap transition-colors"
               >
-                <UserCheck size={14} className="shrink-0" />
-                <span className="truncate">זהה לא משויכים ({counts.unmappedAttending})</span>
+                <UserCheck size={13} className="shrink-0" />
+                <span>זהה לא משויכים ({counts.unmappedAttending})</span>
               </button>
             )}
           </div>
