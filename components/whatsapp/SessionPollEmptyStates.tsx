@@ -63,6 +63,8 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
   }
 
   const hiddenCount = pollManage?.hiddenPolls.length || 0;
+  const expiredCount = pollManage?.expiredPolls?.length || 0;
+  const manageArchiveCount = hiddenCount + expiredCount;
   const unmatchedCount = pollManage?.unmatchedPolls.length || 0;
   const showQuickReview = Boolean(pendingReviewCount > 0 && onOpenQuickReview);
   const compactBtnBase = 'px-2.5 py-1 rounded-lg text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 min-h-[30px] sm:min-h-[32px] whitespace-nowrap transition-colors';
@@ -108,14 +110,14 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
               <span>קבוצות אחרות ({unmatchedCount})</span>
             </button>
           )}
-          {hiddenCount > 0 && (
+          {manageArchiveCount > 0 && (
             <button
               type="button"
               onClick={onOpenManage}
               className={`${compactBtnBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-100`}
             >
               <Archive size={12} className="shrink-0" />
-              <span>ארכיון ({hiddenCount})</span>
+              <span>{expiredCount > 0 ? `קודמים (${manageArchiveCount})` : `ארכיון (${hiddenCount})`}</span>
             </button>
           )}
           {showQuickReview && (

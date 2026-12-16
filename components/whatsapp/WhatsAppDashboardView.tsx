@@ -159,7 +159,7 @@ export const WhatsAppDashboardView: React.FC = () => {
             <div className="space-y-3">
               <div className="border border-slate-200 rounded-2xl bg-white p-6 sm:p-8 text-center space-y-3">
                 <p className="text-sm text-slate-500">
-                  {linkedGroupItems.length === 0 ? 'טרם צוותה קבוצת וואטסאפ לחוג זה.' : 'אין כרגע סקרים מוצגים מקבוצת הוואטסאפ של חוג זה.'}
+                  {linkedGroupItems.length === 0 ? 'טרם שויכה קבוצת וואטסאפ לחוג זה.' : 'אין כרגע סקרים מוצגים מקבוצת הוואטסאפ של חוג זה.'}
                 </p>
                 <div className="flex items-center justify-center gap-2 flex-wrap">
                   <button type="button" onClick={handleRefresh} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-brand-200 bg-brand-50 hover:bg-brand-100 text-brand-800 text-xs font-bold min-h-[40px]">
@@ -170,9 +170,9 @@ export const WhatsAppDashboardView: React.FC = () => {
                       <Link2 size={14} /><span>עבור לדף שיוך קבוצת וואטסאפ</span>
                     </Link>
                   )}
-                  {pollManageActions.hiddenPolls.length > 0 && (
+                  {(pollManageActions.hiddenPolls.length > 0 || (pollManageActions.expiredPolls?.length || 0) > 0) && (
                     <button type="button" onClick={() => setShowManageModal(true)} className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-bold min-h-[40px]">
-                      <Archive size={14} /><span>ארכיון סקרים שהוסרו ({pollManageActions.hiddenPolls.length})</span>
+                      <Archive size={14} /><span>סקרים קודמים וארכיון ({pollManageActions.hiddenPolls.length + (pollManageActions.expiredPolls?.length || 0)})</span>
                     </button>
                   )}
                 </div>

@@ -38,9 +38,9 @@ export const useWhatsAppGroupConfigActions = ({
     saveClubWhatsAppConfig({ ...patch, clubId: activeClub }).catch(() => {});
   }, [activeClub, userId, isLoading, clubConfig, groupCatalog]);
 
-  const linkClubGroup = useCallback(async (groupInput: string) => {
+  const linkClubGroup = useCallback(async (groupInput: string, fallbackName?: string) => {
     if (!activeClub || !groupInput.trim()) return;
-    const { nextConfig, displayName } = buildLinkGroupConfigPatch(clubConfig, groupInput, groupCatalog);
+    const { nextConfig, displayName } = buildLinkGroupConfigPatch(clubConfig, groupInput, groupCatalog, fallbackName);
     await saveClubWhatsAppConfig({ ...nextConfig, clubId: activeClub });
     onNotify(`קבוצת "${displayName}" שויכה לחוג`, 'SUCCESS');
   }, [activeClub, clubConfig, groupCatalog, onNotify]);

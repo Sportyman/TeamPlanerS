@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { LinkedGroupDisplayItem, WhatsAppGroupEntry } from '../../services/whatsapp/groupCatalog';
+import { formatFirestoreErrorMessage } from '../../services/whatsapp/pollFormatting';
 import { Check, CheckCircle2, ChevronDown, ChevronUp, Link2, Plus, RefreshCw, Search, ShieldCheck, Trash2 } from 'lucide-react';
 
 interface ClubGroupPairingCardProps {
@@ -21,6 +22,7 @@ export const ClubGroupPairingCard: React.FC<ClubGroupPairingCardProps> = ({
   const [manualName, setManualName] = useState('');
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const cleanCandidates = useMemo(() => {
     const linkedIds = new Set(linkedItems.map((i) => i.id).filter(Boolean));
@@ -39,11 +41,14 @@ export const ClubGroupPairingCard: React.FC<ClubGroupPairingCardProps> = ({
     const trimmed = keyOrName.trim();
     if (!trimmed || busyKey) return;
     setBusyKey(trimmed);
+    setActionError(null);
     try {
       await onLinkGroup(trimmed);
       setManualName('');
       setSearch('');
       if (!alwaysOpen) setIsExpanded(false);
+    } catch (err) {
+      setActionError(formatFirestoreErrorMessage(err instanceof Error ? err.message : 'שגיאה בשיוך הקבוצה לחוג'));
     } finally {
       setBusyKey(null);
     }
@@ -52,9 +57,12 @@ export const ClubGroupPairingCard: React.FC<ClubGroupPairingCardProps> = ({
   const handleUnlink = async (keyOrName: string) => {
     if (busyKey) return;
     setBusyKey(keyOrName);
+    setActionError(null);
     try {
       await onUnlinkGroup(keyOrName);
       setConfirmRemove(null);
+    } catch (err) {
+      setActionError(formatFirestoreErrorMessage(err instanceof Error ? err.message : 'שגיאה בהסרת שיוך הקבוצה'));
     } finally {
       setBusyKey(null);
     }
@@ -102,6 +110,7 @@ export const ClubGroupPairingCard: React.FC<ClubGroupPairingCardProps> = ({
               <RefreshCw size={14} /><span>רענן רשימה</span>
             </button>
           </div>
+          {actionError && <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-800">{actionError}</div>}
 
           {cleanCandidates.length > 4 && (
             <div className="relative">

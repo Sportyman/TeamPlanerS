@@ -130,7 +130,7 @@ export const SessionManager: React.FC = () => {
         )}
       </div>
 
-      {!whatsappState.isLoading && !whatsappState.error && whatsappState.clubConfig.linkedGroups.length === 0 && (
+      {!whatsappState.isLoading && !whatsappState.error && whatsappState.linkedGroupItems.length === 0 && whatsappState.clubConfig.linkedGroups.length === 0 && (
         <UnlinkedGroupNotice
           availableGroups={whatsappState.availableGroups}
           onLinkGroup={whatsappState.linkClubGroup}

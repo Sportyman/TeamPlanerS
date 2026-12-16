@@ -54,12 +54,13 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
   const prevAlertIdRef = useRef<string | null>(null);
 
   const {
-    polls, unmatchedPolls, activePoll, setSelectedPollId, summary, clubConfig, availableGroups, effectiveClubPeople,
+    polls, unmatchedPolls, activePoll, setSelectedPollId, summary, clubConfig, linkedGroupItems, availableGroups, effectiveClubPeople,
     mappings, syncCandidates, voteAlerts, dismissAlert, clearAlerts, isLoading: isPollLoading, error: pollError,
     retry: retryPolls, applyPollAttendance, linkVoterToPerson, addGuestFromVoter, linkClubGroup,
     confirmSyncCandidate, importRosterMembers, updateMemberRole, pollManageActions,
     roleSuggestions, acceptRoleSuggestion, dismissRoleSuggestion,
   } = whatsappState;
+  const linkedGroupNames = useMemo(() => (linkedGroupItems.length > 0 ? linkedGroupItems.map((i) => i.name) : clubConfig.linkedGroups), [linkedGroupItems, clubConfig.linkedGroups]);
 
   useEffect(() => {
     const newestId = voteAlerts[0]?.id || null;
@@ -121,8 +122,8 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
   }, [checkedPeople, categoryOrder]);
 
   const notInWhatsAppIds = useMemo(
-    () => computeNotInWhatsAppSet(displayPeople, mappings, activeClub, clubConfig.linkedGroups.length > 0, summary),
-    [displayPeople, mappings, activeClub, clubConfig.linkedGroups.length, summary]
+    () => computeNotInWhatsAppSet(displayPeople, mappings, activeClub, linkedGroupNames.length > 0, summary),
+    [displayPeople, mappings, activeClub, linkedGroupNames.length, summary]
   );
 
   const pendingReviewPeople = useMemo(
@@ -170,7 +171,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
     <div className="surface-3d p-3 sm:p-5 rounded-3xl space-y-4">
       <SessionPollBar
         activeClub={activeClub || ''} polls={polls} activePoll={activePoll} summary={summary} people={displayPeople}
-        presentIds={presentIds} linkedGroups={clubConfig.linkedGroups} availableGroups={availableGroups}
+        presentIds={presentIds} linkedGroups={linkedGroupNames} availableGroups={availableGroups}
         mappings={mappings} syncCandidates={syncCandidates} isLoading={isPollLoading} error={pollError}
         onSelectPoll={setSelectedPollId} onLinkGroup={linkClubGroup} onApplyAttendance={applyPollAttendance}
         onLinkVoter={linkVoterToPerson} onAddGuest={addGuestFromVoter} onConfirmCandidate={confirmSyncCandidate}

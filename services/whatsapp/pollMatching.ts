@@ -49,7 +49,7 @@ export const mappingBelongsToClub = (
       const gNorm = normalizeGroupKey(g);
       return linkedGroups.some((lg) => {
         const lgNorm = normalizeGroupKey(lg);
-        return Boolean(lgNorm) && (gNorm === lgNorm || (!memberHasJids && (gNorm.includes(lgNorm) || lgNorm.includes(gNorm))));
+        return Boolean(lgNorm) && (gNorm === lgNorm || (linkedGroupIds.length === 0 && !memberHasJids && (gNorm.includes(lgNorm) || lgNorm.includes(gNorm))));
       });
     });
     if (inLinkedByName) return true;

@@ -50,6 +50,8 @@ export const doesPollMatchConfig = (
   catalog: WhatsAppGroupEntry[] = []
 ): boolean => {
   if (poll.groupId && effectiveIds.includes(poll.groupId)) return true;
+  if (isGroupJid(poll.groupId) && effectiveIds.length > 0) return false;
+
   const pollNameNorm = norm(poll.group);
   if (effectiveIds.length > 0 && pollNameNorm) {
     const matchedEntry = catalog.find(
@@ -57,7 +59,7 @@ export const doesPollMatchConfig = (
     );
     if (matchedEntry) return true;
   }
-  if (!config.linkedGroups.length) return false;
+  if (!config.linkedGroups.length || !pollNameNorm || pollNameNorm === 'קבוצה כללית') return false;
   return config.linkedGroups.some((g) => {
     const gNorm = norm(g);
     return Boolean(gNorm) && (pollNameNorm.includes(gNorm) || gNorm.includes(pollNameNorm));
@@ -67,16 +69,19 @@ export const doesPollMatchConfig = (
 export const buildLinkGroupConfigPatch = (
   config: ClubWhatsAppConfig,
   input: string,
-  catalog: WhatsAppGroupEntry[]
+  catalog: WhatsAppGroupEntry[],
+  fallbackName?: string
 ): { nextConfig: ClubWhatsAppConfig; displayName: string } => {
   const trimmed = input.trim();
   const match = catalog.find((e) => e.key === trimmed || e.id === trimmed || norm(e.name) === norm(trimmed));
-  const displayName = match?.name || trimmed;
-  const nextIds = Array.from(new Set([...(config.linkedGroupIds || []), ...(match?.id ? [match.id] : [])]));
+  const targetId = match?.id || (isGroupJid(trimmed) ? trimmed : undefined);
+  const cleanFallback = fallbackName && !isGroupJid(fallbackName) && fallbackName.trim() !== 'קבוצה כללית' ? fallbackName.trim() : undefined;
+  const displayName = match?.name || cleanFallback || (targetId ? (config.linkedGroupMeta?.[targetId] || 'קבוצת וואטסאפ מקושרת') : trimmed);
+  const nextIds = Array.from(new Set([...(config.linkedGroupIds || []), ...(targetId ? [targetId] : [])]));
   const nextMeta = { ...(config.linkedGroupMeta || {}) };
-  if (match?.id) nextMeta[match.id] = displayName;
+  if (targetId) nextMeta[targetId] = displayName;
   const aliasSet = new Set((match?.knownAliases || []).map(norm));
-  const nextGroups = Array.from(new Set([...config.linkedGroups.filter((g) => !aliasSet.has(norm(g))), displayName]));
+  const nextGroups = Array.from(new Set([...config.linkedGroups.filter((g) => !aliasSet.has(norm(g)) && !isGroupJid(g)), displayName]));
   return { displayName, nextConfig: { ...config, linkedGroups: nextGroups, linkedGroupIds: nextIds, linkedGroupMeta: nextMeta } };
 };
 

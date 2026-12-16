@@ -52,7 +52,7 @@ export const useWhatsAppPolls = () => {
   const usesSkippers = clubCapabilities.usesSkippers;
   const clubPeople = useMemo(() => people.filter((p) => p.clubId === activeClub), [people, activeClub]);
   const {
-    polls, relevantPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig, selectedPollId,
+    polls, relevantPolls, expiredPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig, selectedPollId,
     setSelectedPollId, voteAlerts: rawVoteAlerts, recentChangedVoters, isLoading, error,
     groupCatalog, effectiveLinkedGroupIds, linkedGroupItems, retry, setResolvedVotersRef,
   } = useWhatsAppSubscriptions({ userId: user?.uid, activeClub, club: activeClubObj, people: clubPeople, preferredPollId: searchParams.get('pollId'), onNotify: addNotification });
@@ -309,7 +309,7 @@ export const useWhatsAppPolls = () => {
     return guest;
   }, [activeClub, user, people, sessions, setPeople, setBulkAttendance, addNotification]);
 
-  const pollManageActions = useMemo<PollManageActions>(() => ({ polls: relevantPolls, unmatchedPolls, hiddenPolls, onHidePolls: hidePollsFromSite, onRestorePolls: restoreHiddenPolls, onDeletePollsPermanent: deletePollsPermanently }), [relevantPolls, unmatchedPolls, hiddenPolls, hidePollsFromSite, restoreHiddenPolls, deletePollsPermanently]);
+  const pollManageActions = useMemo<PollManageActions>(() => ({ polls: relevantPolls, expiredPolls, unmatchedPolls, hiddenPolls, onHidePolls: hidePollsFromSite, onRestorePolls: restoreHiddenPolls, onDeletePollsPermanent: deletePollsPermanently }), [relevantPolls, expiredPolls, unmatchedPolls, hiddenPolls, hidePollsFromSite, restoreHiddenPolls, deletePollsPermanently]);
 
   return {
     polls: relevantPolls, unmatchedPolls, hiddenPolls, allPollsCount: polls.length, activePoll, selectedPollId, setSelectedPollId, summary,

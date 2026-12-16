@@ -3,9 +3,8 @@ import { Club, ClubID, Person } from '../types';
 import { ClubWhatsAppConfig, PollEvent, PollVote, WhatsAppMemberMapping } from '../types/whatsapp';
 import { NotificationAction } from '../store/slices/createNotificationSlice';
 import { DEFAULT_KEYWORD_RULES } from '../config/whatsappDefaults';
-import { getPollColorToken } from '../services/whatsapp/pollFormatting';
-import { buildWhatsAppGroupCatalog, doesPollMatchConfig, getEffectiveLinkedIds, resolveLinkedGroupItems } from '../services/whatsapp/groupCatalog';
-import { resolvePollActivityWindow } from '../services/whatsapp/pollScheduleWindow';
+import { buildWhatsAppGroupCatalog, getEffectiveLinkedIds, resolveLinkedGroupItems } from '../services/whatsapp/groupCatalog';
+import { partitionClubPolls } from '../services/whatsapp/pollPartition';
 import { subscribeToClubWhatsAppConfig } from '../services/whatsapp/whatsappSubscriptions';
 import { acquireSharedPollsEvents, acquireSharedWhatsAppMembers, fetchRecentPollVotesForClubCached, refreshSharedWhatsAppFromServer } from '../services/whatsapp/sharedWaSubscriptions';
 import { usePollVotesSubscription } from './usePollVotesSubscription';
@@ -20,13 +19,22 @@ interface UseWhatsAppSubscriptionsParams {
   onNotify: (msg: string, type?: 'INFO' | 'SUCCESS' | 'WARN', action?: NotificationAction) => void;
 }
 
+const makeEmptyClubConfig = (clubId: ClubID | null): ClubWhatsAppConfig => ({
+  clubId: clubId || '',
+  linkedGroups: [],
+  linkedGroupIds: [],
+  linkedGroupMeta: {},
+  keywordRules: DEFAULT_KEYWORD_RULES,
+  pollColors: {},
+  pollRoleOverrides: {},
+  hiddenPollIds: [],
+});
+
 export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, preferredPollId, onNotify }: UseWhatsAppSubscriptionsParams) => {
   const [polls, setPolls] = useState<PollEvent[]>([]);
   const [historicalVotes, setHistoricalVotes] = useState<PollVote[]>([]);
   const [mappings, setMappings] = useState<WhatsAppMemberMapping[]>([]);
-  const [clubConfig, setClubConfig] = useState<ClubWhatsAppConfig>({
-    clubId: activeClub || '', linkedGroups: [], keywordRules: DEFAULT_KEYWORD_RULES, pollColors: {},
-  });
+  const [clubConfig, setClubConfig] = useState<ClubWhatsAppConfig>(() => makeEmptyClubConfig(activeClub));
   const [selectedPollId, setSelectedPollId] = useState<string>('');
   const [configReadyClub, setConfigReadyClub] = useState<string | null>(null);
   const [pollsReady, setPollsReady] = useState<boolean>(false);
@@ -36,12 +44,14 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   const knownRelevantIdsRef = useRef<Set<string> | null>(null);
+  const lastHistoryRetryRef = useRef<number>(0);
   const handleVoteError = useCallback((msg: string) => setError(msg), []);
 
   useEffect(() => {
     knownRelevantIdsRef.current = null;
     setSelectedPollId('');
     setHistoricalVotes([]);
+    setClubConfig(makeEmptyClubConfig(activeClub));
   }, [activeClub]);
 
   useEffect(() => {
@@ -104,38 +114,18 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
     return map;
   }, [groupCatalog]);
 
-  const relevantPolls = useMemo(() => {
-    if (!clubConfig.linkedGroups.length && !effectiveLinkedGroupIds.length) return [];
-    return visiblePolls
-      .filter((p) => doesPollMatchConfig(p, clubConfig, effectiveLinkedGroupIds, groupCatalog))
-      .reduce<PollEvent[]>((acc, p) => {
-        const win = resolvePollActivityWindow(p, club, nowMs);
-        if (win.isExpired) return acc;
-        const latestName = (p.groupId ? groupNameById.get(p.groupId) : undefined) || latestNameByAlias.get(p.group.trim().toLowerCase());
-        const colorToken = pollColors?.[p.pollId] ? getPollColorToken(p.pollId, pollColors[p.pollId]) : p.colorToken;
-        acc.push({
-          ...p,
-          group: latestName || p.group,
-          colorToken,
-          displayDate: win.displayDate,
-          displayTime: win.displayTime,
-          targetIsoDate: win.targetIsoDate,
-        });
-        return acc;
-      }, []);
-  }, [visiblePolls, clubConfig, effectiveLinkedGroupIds, groupCatalog, groupNameById, latestNameByAlias, pollColors, club, nowMs]);
-
-  const unmatchedPolls = useMemo(() => {
-    const matchedIds = new Set(relevantPolls.map((p) => p.pollId));
-    return visiblePolls.filter((p) => !matchedIds.has(p.pollId));
-  }, [visiblePolls, relevantPolls]);
+  const { relevantPolls, expiredPolls, unmatchedPolls } = useMemo(() => partitionClubPolls({
+    visiblePolls, clubConfig, effectiveLinkedGroupIds, groupCatalog, groupNameById, latestNameByAlias, pollColors, club, nowMs,
+  }), [visiblePolls, clubConfig, effectiveLinkedGroupIds, groupCatalog, groupNameById, latestNameByAlias, pollColors, club, nowMs]);
 
   const relevantPollIdsKey = useMemo(() => relevantPolls.map((p) => p.pollId).slice(0, 10).join(','), [relevantPolls]);
 
   useEffect(() => {
     if (!userId || !relevantPollIdsKey) { setHistoricalVotes([]); return; }
     let cancelled = false;
-    fetchRecentPollVotesForClubCached(relevantPollIdsKey.split(','), retryKey > 0).then((allVotes) => {
+    const force = retryKey > lastHistoryRetryRef.current;
+    lastHistoryRetryRef.current = retryKey;
+    fetchRecentPollVotesForClubCached(relevantPollIdsKey.split(','), force).then((allVotes) => {
       if (!cancelled) setHistoricalVotes(allVotes);
     });
     return () => { cancelled = true; };
@@ -148,7 +138,9 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
   }, [preferredPollId, relevantPolls, selectedPollId]);
 
   useEffect(() => {
+    if (isLoading) return;
     if (relevantPolls.length === 0) {
+      knownRelevantIdsRef.current = new Set();
       if (selectedPollId) setSelectedPollId('');
       return;
     }
@@ -178,7 +170,7 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
       return;
     }
     setSelectedPollId(topEntry.pollId);
-  }, [relevantPolls, clubConfig.activePollId, selectedPollId, onNotify]);
+  }, [isLoading, relevantPolls, clubConfig.activePollId, selectedPollId, onNotify]);
 
   const { votes, votesLoadedPollId, voteAlerts, recentChangedVoters, setResolvedVotersRef } = usePollVotesSubscription({
     userId, activeClub, selectedPollId, retryKey,
@@ -187,7 +179,7 @@ export const useWhatsAppSubscriptions = ({ userId, activeClub, club, people, pre
   });
 
   return {
-    polls, relevantPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig,
+    polls, relevantPolls, expiredPolls, unmatchedPolls, hiddenPolls, votes, votesLoadedPollId, historicalVotes, mappings, clubConfig,
     selectedPollId, setSelectedPollId, voteAlerts, recentChangedVoters, isLoading, error,
     groupCatalog, effectiveLinkedGroupIds, linkedGroupItems,
     retry: triggerServerRefresh, setResolvedVotersRef,

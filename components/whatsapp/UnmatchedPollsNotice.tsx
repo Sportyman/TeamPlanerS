@@ -7,12 +7,13 @@ import {
   getDismissedUnmatchedKeys,
 } from '../../services/whatsapp/unmatchedDismissStorage';
 import { AlertTriangle, Link2, Trash2, X } from 'lucide-react';
+import { formatFirestoreErrorMessage } from '../../services/whatsapp/pollFormatting';
 
 interface UnmatchedPollsNoticeProps {
   clubId?: ClubID;
   userId?: string;
   unmatchedPolls: PollEvent[];
-  onLinkGroup: (groupKeyOrName: string) => Promise<void>;
+  onLinkGroup: (groupKeyOrName: string, fallbackName?: string) => Promise<void>;
   pollManage?: PollManageActions;
   compact?: boolean;
 }
@@ -22,10 +23,12 @@ export const UnmatchedPollsNotice: React.FC<UnmatchedPollsNoticeProps> = ({
 }) => {
   const [busyPollId, setBusyPollId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
   const [dismissedKeys, setDismissedKeys] = useState<Set<string>>(() => getDismissedUnmatchedKeys(clubId, userId));
 
   useEffect(() => {
     setDismissedKeys(getDismissedUnmatchedKeys(clubId, userId));
+    setActionError(null);
   }, [clubId, userId]);
 
   const visiblePolls = useMemo(
@@ -41,16 +44,27 @@ export const UnmatchedPollsNotice: React.FC<UnmatchedPollsNoticeProps> = ({
     const target = poll.groupId || poll.group;
     if (!target || target === 'קבוצה כללית' || busyPollId) return;
     setBusyPollId(poll.pollId);
-    try { await onLinkGroup(target); } finally { setBusyPollId(null); }
+    setActionError(null);
+    try {
+      const fallback = poll.group && poll.group !== 'קבוצה כללית' ? poll.group : undefined;
+      await onLinkGroup(target, fallback);
+    } catch (err) {
+      setActionError(formatFirestoreErrorMessage(err instanceof Error ? err.message : 'שגיאה בשיוך הקבוצה לחוג'));
+    } finally {
+      setBusyPollId(null);
+    }
   };
 
   const handleDeleteAction = async (poll: PollEvent, permanent: boolean) => {
     if (!pollManage || busyPollId) return;
     setBusyPollId(poll.pollId);
+    setActionError(null);
     try {
       if (permanent) await pollManage.onDeletePollsPermanent([poll]);
       else await pollManage.onHidePolls([poll]);
       setConfirmDeleteId(null);
+    } catch (err) {
+      setActionError(formatFirestoreErrorMessage(err instanceof Error ? err.message : 'שגיאה בעדכון הסקר'));
     } finally {
       setBusyPollId(null);
     }
@@ -85,6 +99,12 @@ export const UnmatchedPollsNotice: React.FC<UnmatchedPollsNoticeProps> = ({
         </button>
       </div>
 
+      {actionError && (
+        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-800">
+          {actionError}
+        </div>
+      )}
+
       <div className="divide-y divide-amber-200/70 border border-amber-200 rounded-xl bg-white">
         {topPolls.map((poll) => {
           const canLink = Boolean(poll.groupId || (poll.group && poll.group !== 'קבוצה כללית'));
@@ -108,7 +128,7 @@ export const UnmatchedPollsNotice: React.FC<UnmatchedPollsNoticeProps> = ({
                     className="px-3 py-1.5 rounded-lg bg-brand-600 hover:bg-brand-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1 min-h-[38px] whitespace-nowrap"
                   >
                     <Link2 size={13} />
-                    <span>{busyPollId === poll.pollId ? 'משייך...' : 'צוות קבוצה זו'}</span>
+                    <span>{busyPollId === poll.pollId ? 'משייך...' : 'שייך קבוצה זו'}</span>
                   </button>
                 )}
                 {pollManage && (

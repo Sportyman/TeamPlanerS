@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { PollEvent, PollManageActions } from '../../types/whatsapp';
+import { formatFirestoreErrorMessage } from '../../services/whatsapp/pollFormatting';
 import { Archive, ArchiveRestore, CheckSquare, Square, Trash2, X } from 'lucide-react';
 
 interface PollManageModalProps {
@@ -10,16 +11,18 @@ interface PollManageModalProps {
 type DeleteMode = 'SITE_ONLY' | 'PERMANENT' | null;
 
 export const PollManageModal: React.FC<PollManageModalProps> = ({ manage, onClose }) => {
-  const { polls, unmatchedPolls, hiddenPolls, onHidePolls, onRestorePolls, onDeletePollsPermanent } = manage;
-  const [view, setView] = useState<'ACTIVE' | 'ARCHIVE'>(polls.length + unmatchedPolls.length === 0 && hiddenPolls.length > 0 ? 'ARCHIVE' : 'ACTIVE');
+  const { polls, expiredPolls = [], unmatchedPolls, hiddenPolls, onHidePolls, onRestorePolls, onDeletePollsPermanent } = manage;
+  const [view, setView] = useState<'ACTIVE' | 'ARCHIVE'>(polls.length + expiredPolls.length + unmatchedPolls.length === 0 && hiddenPolls.length > 0 ? 'ARCHIVE' : 'ACTIVE');
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [confirmMode, setConfirmMode] = useState<DeleteMode>(null);
   const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   const activeItems = useMemo(() => [
-    ...polls.map((poll) => ({ poll, isUnmatched: false })),
-    ...unmatchedPolls.map((poll) => ({ poll, isUnmatched: true })),
-  ], [polls, unmatchedPolls]);
+    ...polls.map((poll) => ({ poll, tag: 'ACTIVE' as const })),
+    ...expiredPolls.map((poll) => ({ poll, tag: 'EXPIRED' as const })),
+    ...unmatchedPolls.map((poll) => ({ poll, tag: 'UNMATCHED' as const })),
+  ], [polls, expiredPolls, unmatchedPolls]);
 
   const currentList: PollEvent[] = view === 'ACTIVE' ? activeItems.map((i) => i.poll) : hiddenPolls;
   const allSelected = currentList.length > 0 && currentList.every((p) => selectedIds.has(p.pollId));
@@ -50,11 +53,14 @@ export const PollManageModal: React.FC<PollManageModalProps> = ({ manage, onClos
   const executeDelete = async () => {
     if (selectedPolls.length === 0 || !confirmMode || busy) return;
     setBusy(true);
+    setActionError(null);
     try {
       if (confirmMode === 'SITE_ONLY') await onHidePolls(selectedPolls);
       else await onDeletePollsPermanent(selectedPolls);
       setSelectedIds(new Set());
       setConfirmMode(null);
+    } catch (err) {
+      setActionError(formatFirestoreErrorMessage(err instanceof Error ? err.message : 'שגיאה בעדכון הסקרים'));
     } finally {
       setBusy(false);
     }
@@ -63,9 +69,12 @@ export const PollManageModal: React.FC<PollManageModalProps> = ({ manage, onClos
   const handleRestore = async (pollIds: string[]) => {
     if (pollIds.length === 0 || busy) return;
     setBusy(true);
+    setActionError(null);
     try {
       await onRestorePolls(pollIds);
       setSelectedIds(new Set());
+    } catch (err) {
+      setActionError(formatFirestoreErrorMessage(err instanceof Error ? err.message : 'שגיאה בשחזור הסקרים'));
     } finally {
       setBusy(false);
     }
@@ -108,6 +117,7 @@ export const PollManageModal: React.FC<PollManageModalProps> = ({ manage, onClos
           ) : (
             currentList.map((poll) => {
               const checked = selectedIds.has(poll.pollId);
+              const isExpired = view === 'ACTIVE' && expiredPolls.some((e) => e.pollId === poll.pollId);
               const isUnmatched = view === 'ACTIVE' && unmatchedPolls.some((u) => u.pollId === poll.pollId);
               return (
                 <div key={poll.pollId} onClick={() => toggleId(poll.pollId)} className={`px-5 py-3 flex items-center gap-3 cursor-pointer transition-colors ${checked ? 'bg-brand-50/50' : 'hover:bg-slate-50'}`}>
@@ -118,6 +128,7 @@ export const PollManageModal: React.FC<PollManageModalProps> = ({ manage, onClos
                     <div className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums flex-wrap">
                       <span>{poll.displayDate}</span>
                       <span aria-hidden="true">·</span><span className="truncate">{poll.group}</span>
+                      {isExpired && <span className="text-slate-600 font-semibold">· פעילות הסתיימה</span>}
                       {isUnmatched && <span className="text-amber-700 font-semibold">· קבוצה לא משויכת</span>}
                     </div>
                   </div>
@@ -133,6 +144,7 @@ export const PollManageModal: React.FC<PollManageModalProps> = ({ manage, onClos
         </div>
 
         <div className="px-5 py-3.5 border-t border-slate-200 bg-slate-50 space-y-2.5">
+          {actionError && <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs font-bold text-red-800">{actionError}</div>}
           {confirmMode && selectedPolls.length > 0 ? (
             <div className={`p-3 rounded-xl border text-xs flex items-center justify-between gap-2 flex-wrap ${confirmMode === 'PERMANENT' ? 'bg-red-50 border-red-200 text-red-900' : 'bg-amber-50 border-amber-200 text-amber-950'}`}>
               <span className="font-bold">

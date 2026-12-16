@@ -160,6 +160,7 @@ export interface ResolvedPollSummary {
 
 export interface PollManageActions {
   polls: PollEvent[];
+  expiredPolls?: PollEvent[];
   unmatchedPolls: PollEvent[];
   hiddenPolls: PollEvent[];
   onHidePolls: (polls: PollEvent[]) => Promise<void>;
