@@ -121,6 +121,8 @@ export const evaluateSessionWeather = (params: {
   const peakGustsKmh = maxNum(windowPoints.map((p) => p.windGustsKmh));
   const avgTempC = avgNum(windowPoints.map((p) => p.temperatureC));
   const maxPrecipProbPct = maxNum(windowPoints.map((p) => p.precipProbPct));
+  const rawMaxMm = maxNum(windowPoints.map((p) => p.precipMm ?? null));
+  const maxPrecipMm = rawMaxMm !== null ? Math.round(rawMaxMm * 10) / 10 : null;
   const repPoint = windowPoints[Math.floor(windowPoints.length / 2)] || windowPoints[0];
 
   const unitLabel = formatWindUnitLabel(config.windUnit);
@@ -187,7 +189,7 @@ export const evaluateSessionWeather = (params: {
     isOneOffLocation: target.isOneOffLocation, isForecastLimitedRange: false,
     peakWaveCm, wavePeriodSec: repPoint.wavePeriodSec, waveDirectionDeg: repPoint.waveDirectionDeg,
     peakWindKmh, peakGustsKmh, windDirectionDeg: repPoint.windDirectionDeg,
-    avgTempC, maxPrecipProbPct, weatherCode: windowWeatherCode, isDay: windowIsDay, dayPhase: windowDayPhase,
+    avgTempC, maxPrecipProbPct, maxPrecipMm, weatherCode: windowWeatherCode, isDay: windowIsDay, dayPhase: windowDayPhase,
     weatherLabel: getWmoWeatherLabelHe(windowWeatherCode, windowIsDay, windowDayPhase),
     hourlyWindow: dayPoints.filter((p) => {
       const h = Number(p.isoHour.slice(11, 13));
@@ -196,4 +198,3 @@ export const evaluateSessionWeather = (params: {
     evaluation, fetchedAtIso,
   };
 };
-

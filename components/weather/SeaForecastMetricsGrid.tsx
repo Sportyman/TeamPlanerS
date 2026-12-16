@@ -77,7 +77,9 @@ export const SeaForecastMetricsGrid: React.FC<SeaForecastMetricsGridProps> = ({
         </div>
         <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">{summary.avgTempC !== null ? `${summary.avgTempC}°` : '—'}</div>
         <div className="text-[11px] font-semibold text-slate-600 leading-tight tabular-nums">
-          {summary.weatherLabel}{summary.maxPrecipProbPct !== null && summary.maxPrecipProbPct >= 15 ? ` · ${summary.maxPrecipProbPct}% גשם` : ''}
+          {summary.weatherLabel}
+          {summary.maxPrecipProbPct !== null && summary.maxPrecipProbPct >= 15 ? ` · ${summary.maxPrecipProbPct}% גשם` : ''}
+          {summary.maxPrecipMm !== null && summary.maxPrecipMm !== undefined && summary.maxPrecipMm >= 0.1 ? ` (${summary.maxPrecipMm} מ״מ)` : ''}
         </div>
       </div>
     </div>

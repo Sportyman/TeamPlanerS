@@ -1,6 +1,6 @@
 import { DEFAULT_PUBLIC_WEATHER_STATION } from '../../config/rbacPresets';
 import { DayPhase, HourlyMarinePoint } from '../../types/weather';
-import { fetchOpenMeteoMarineForecast, resolveDayPhase } from './openMeteoService';
+import { fetchOpenMeteoMarineForecast, getIsraelClockNow, resolveDayPhase } from './openMeteoService';
 import { getCompassDirectionHe, getWmoWeatherLabelHe, kmhToKnots } from './weatherDefaults';
 
 export const FLAT_SEA_MAX_WAVE_CM = 20;
@@ -8,6 +8,7 @@ export const FLAT_SEA_MAX_WAVE_CM = 20;
 export interface MarinaWeatherSnapshot {
   stationName: string;
   observedHour: string;
+  observedModelSlot: string;
   observedDate: string;
   tempC: number | null;
   windKnots: number | null;
@@ -22,29 +23,23 @@ export interface MarinaWeatherSnapshot {
   isDay: boolean | null;
   dayPhase: DayPhase | null;
   precipProbPct: number | null;
+  precipMm: number | null;
+  isRainingNow: boolean;
+  sourceLabel: string;
   fetchedAtIso: string;
 }
 
-const getIsraelDateAndTime = (): { isoDate: string; hourStr: string; hourNum: number; minutesOfDay: number } => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Jerusalem',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-  }).formatToParts(new Date());
+const ilTimeFmt = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Asia/Jerusalem',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
 
-  const get = (type: string) => parts.find((p) => p.type === type)?.value || '00';
-  const hourRaw = Number(get('hour')) % 24;
-  const minRaw = Number(get('minute')) % 60;
-  return {
-    isoDate: `${get('year')}-${get('month')}-${get('day')}`,
-    hourStr: String(hourRaw).padStart(2, '0'),
-    hourNum: hourRaw,
-    minutesOfDay: hourRaw * 60 + minRaw,
-  };
+const formatIsraelClock = (iso: string): string => {
+  const dt = new Date(iso);
+  if (Number.isNaN(dt.getTime())) return '--:--';
+  return ilTimeFmt.format(dt);
 };
 
 const formatDisplayDateFromIso = (isoDate: string): string => {
@@ -55,7 +50,8 @@ const formatDisplayDateFromIso = (isoDate: string): string => {
 
 const pickCurrentPoint = (hourly: HourlyMarinePoint[]): HourlyMarinePoint | null => {
   if (hourly.length === 0) return null;
-  const { isoDate, hourStr, hourNum } = getIsraelDateAndTime();
+  const { isoDate, hourStr, minutesOfDay } = getIsraelClockNow();
+  const hourNum = Number(hourStr);
   const exactPrefix = `${isoDate}T${hourStr}:00`;
   const exact = hourly.find((p) => p.isoHour === exactPrefix);
   if (exact) return exact;
@@ -68,6 +64,7 @@ const pickCurrentPoint = (hourly: HourlyMarinePoint[]): HourlyMarinePoint | null
       return Math.abs(hCur - hourNum) < Math.abs(hBest - hourNum) ? cur : best;
     });
   }
+  void minutesOfDay;
   return hourly[0];
 };
 
@@ -76,17 +73,23 @@ export const fetchTelAvivMarinaWeather = async (
 ): Promise<MarinaWeatherSnapshot> => {
   const { name, lat, lng } = DEFAULT_PUBLIC_WEATHER_STATION;
   const forecast = await fetchOpenMeteoMarineForecast(lat, lng, forceRefresh);
-  const pt = pickCurrentPoint(forecast.hourly);
-  const { isoDate, minutesOfDay } = getIsraelDateAndTime();
+  const pt = forecast.currentNowcast ?? pickCurrentPoint(forecast.hourly);
+  const { isoDate, minutesOfDay } = getIsraelClockNow();
   const waveHeightCm = pt?.waveHeightCm ?? null;
   const targetDate = pt?.isoHour ? pt.isoHour.slice(0, 10) : isoDate;
   const dayPhase = resolveDayPhase(minutesOfDay, forecast.sunByDate?.[targetDate], pt?.isDay ?? null)
     ?? pt?.dayPhase
     ?? null;
+  const liveClock = formatIsraelClock(forecast.fetchedAtIso);
+  const precipMm = pt?.precipMm !== null && pt?.precipMm !== undefined
+    ? Math.round(pt.precipMm * 10) / 10
+    : null;
+  const isRainingNow = Boolean(pt?.isRainingNow || (pt?.weatherCode ?? 0) >= 51);
 
   return {
     stationName: name,
-    observedHour: pt?.hourLabel || '--:--',
+    observedHour: liveClock !== '--:--' ? liveClock : (pt?.hourLabel || '--:--'),
+    observedModelSlot: pt?.isoHour ? pt.isoHour.slice(11, 16) : liveClock,
     observedDate: formatDisplayDateFromIso(targetDate),
     tempC: pt?.temperatureC !== null && pt?.temperatureC !== undefined ? Math.round(pt.temperatureC) : null,
     windKnots: pt?.windSpeedKmh !== null && pt?.windSpeedKmh !== undefined ? kmhToKnots(pt.windSpeedKmh) : null,
@@ -101,6 +104,9 @@ export const fetchTelAvivMarinaWeather = async (
     isDay: pt?.isDay ?? null,
     dayPhase,
     precipProbPct: pt?.precipProbPct ?? null,
+    precipMm,
+    isRainingNow,
+    sourceLabel: forecast.hasMetNoCrossCheck ? 'ECMWF + MET + 3 מודלים' : 'ECMWF + 3 מודלים',
     fetchedAtIso: forecast.fetchedAtIso,
   };
 };

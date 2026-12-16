@@ -32,6 +32,10 @@ export interface HourlyMarinePoint {
   temperatureC: number | null;
   weatherCode: number | null;
   precipProbPct: number | null;
+  precipMm?: number | null;
+  isRainingNow?: boolean;
+  rainModelsAgreeing?: number;
+  totalModelsChecked?: number;
   isDay?: boolean | null;
   dayPhase?: DayPhase | null;
 }
@@ -73,6 +77,7 @@ export interface SessionWeatherSummary {
   windDirectionDeg: number | null;
   avgTempC: number | null;
   maxPrecipProbPct: number | null;
+  maxPrecipMm?: number | null;
   weatherCode?: number | null;
   isDay?: boolean | null;
   dayPhase?: DayPhase | null;

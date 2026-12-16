@@ -14,7 +14,6 @@ const PublicPairingView = lazy(() => import('./components/PublicPairingView').th
 const ProfileSetup = lazy(() => import('./components/profile/ProfileSetup').then((m) => ({ default: m.ProfileSetup })));
 const RegistrationStatus = lazy(() => import('./components/profile/RegistrationStatus').then((m) => ({ default: m.RegistrationStatus })));
 const InviteLanding = lazy(() => import('./components/invites/InviteLanding').then((m) => ({ default: m.InviteLanding })));
-const TempScreenAtlasPage = lazy(() => import('./pages/TempScreenAtlasPage').then((m) => ({ default: m.TempScreenAtlasPage }))); // TEMP_ATLAS_REMOVE
 import { MainLayout } from './components/layout/MainLayout';
 import { LoadingScreen } from './components/layout/LoadingScreen';
 import { ConfirmDialog } from './components/common/ConfirmDialog';
@@ -153,7 +152,6 @@ const App: React.FC = () => {
           <Route path="/app/whatsapp" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><WhatsAppDashboardView /></AppContent></AuthGuard>} />
           <Route path="/app/whatsapp/pairing" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent><WhatsAppGroupPairingPage /></AppContent></AuthGuard>} />
           <Route path="/app/manage" element={<AuthGuard requiredLevel={AccessLevel.CLUB_ADMIN}><AppContent><Dashboard /></AppContent></AuthGuard>} />
-          <Route path="/app/temp-atlas" element={<AuthGuard requiredLevel={AccessLevel.STAFF}><AppContent skipClubLoading><TempScreenAtlasPage /></AppContent></AuthGuard>} /> {/* TEMP_ATLAS_REMOVE */}
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
       </Suspense>

@@ -93,6 +93,7 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
             type="button"
             onClick={refresh}
             disabled={isLoading}
+            title={`רענן תחזית (${weather.sourceLabel})`}
             aria-label="רענן מזג אוויר"
             className="min-h-[44px] min-w-[44px] rounded-xl tile-3d text-slate-600 hover:text-brand-700 flex items-center justify-center shrink-0"
           >
@@ -178,9 +179,13 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
               />
               <span>{weather.weatherLabel}</span>
             </div>
-            {weather.precipProbPct !== null && weather.precipProbPct >= 15 && (
-              <span className="text-[10px] font-semibold text-sky-700">
-                {weather.precipProbPct}% סיכוי לגשם
+            {(weather.isRainingNow || (weather.precipProbPct !== null && weather.precipProbPct >= 15)) && (
+              <span className={`text-[10px] text-sky-700 ${weather.isRainingNow ? 'font-bold' : 'font-semibold'}`}>
+                {weather.isRainingNow
+                  ? weather.precipMm !== null && weather.precipMm >= 0.1
+                    ? `${weather.precipMm} מ״מ${weather.precipProbPct !== null ? ` · ${weather.precipProbPct}%` : ''}`
+                    : `משקעים כעת${weather.precipProbPct !== null ? ` · ${weather.precipProbPct}%` : ''}`
+                  : `${weather.precipProbPct}% סיכוי לגשם`}
               </span>
             )}
           </div>

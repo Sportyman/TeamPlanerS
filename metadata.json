@@ -2,8 +2,8 @@
   "name": "TeamPlaner - Smart Pairing",
   "description": "A management tool for disability water sports clubs to pair volunteers with members and assign equipment efficiently.",
   "requestFramePermissions": [],
-  "buildNumber": 109,
-  "lastUpdate": "2026-12-15T20:48:00Z",
-  "version": "6.3.109",
+  "buildNumber": 110,
+  "lastUpdate": "2026-12-16T12:15:00Z",
+  "version": "6.3.110",
   "majorCapabilities": []
 }

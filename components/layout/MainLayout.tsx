@@ -13,7 +13,6 @@ import { GlobalVoteAlertsBar } from '../whatsapp/GlobalVoteAlertsBar';
 import { BrandHeaderLink } from '../common/BrandHeaderLink';
 import { TempScreenshotButton } from '../common/TempScreenshotButton';
 import { TempLogButton } from '../common/TempLogButton';
-import { TempAtlasButton } from '../tempAtlas/TempAtlasButton'; // TEMP_ATLAS_REMOVE
 import { PWAInstallButton } from '../common/PWAInstallButton';
 import { CloudSyncBotButton } from './CloudSyncBotButton';
 
@@ -116,7 +115,6 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
           <NavLink to="/app/whatsapp/pairing" icon={<Link2 size={18} />} text="שיוך קבוצת וואטסאפ" />
           {isClubAdmin && <><NavLink to="/app/manage" icon={<LayoutGrid size={18} />} text="ניהול חוג" /><NavLink to="/app/manage?view=INVITES" icon={<Sparkles size={18} />} text="לינקים וצירוף" /></>}
           {isSuperAdmin && <><div className="h-px bg-slate-100 my-3" /><NavLink to="/super-admin" icon={<Shield size={18} />} text="ניהול מערכת" /></>}
-          <NavLink to="/app/temp-atlas" icon={<LayoutGrid size={18} />} text="מפת כל העמודים (זמני)" /> {/* TEMP_ATLAS_REMOVE */}
           <div className="pt-1"><PWAInstallButton variant="menu" onAfterTrigger={() => setIsMenuOpen(false)} /></div>
         </div>
         <div className="p-3 border-t border-slate-100 bg-slate-50 space-y-1">
@@ -133,7 +131,6 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
               <BrandHeaderLink subtitle={currentClub?.label} />
               <TempScreenshotButton />
               <TempLogButton />
-              <TempAtlasButton /> {/* TEMP_ATLAS_REMOVE */}
             </div>
 
             <div className="flex items-center gap-1.5 shrink-0">
