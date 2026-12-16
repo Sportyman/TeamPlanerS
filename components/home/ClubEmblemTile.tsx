@@ -7,6 +7,7 @@ import { ClubVisualPalette, resolveClubVisualPalette } from '../../services/club
 interface ClubEmblemTileProps {
   club: Club;
   palette?: ClubVisualPalette;
+  isNextUpcoming?: boolean;
   onSelect: (clubId: string) => void;
 }
 
@@ -38,14 +39,18 @@ const renderDomainIcon = (domain: ClubActivityDomain): React.ReactNode => {
   }
 };
 
-export const ClubEmblemTile: React.FC<ClubEmblemTileProps> = ({ club, palette, onSelect }) => {
+export const ClubEmblemTile: React.FC<ClubEmblemTileProps> = ({ club, palette, isNextUpcoming = false, onSelect }) => {
   const visual = palette || resolveClubVisualPalette(club);
+  const highlightCls = isNextUpcoming
+    ? 'ring-2 ring-sky-300/75 border-sky-300/90 shadow-[0_0_24px_-4px_rgba(56,189,248,0.45),0_10px_20px_-10px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.98)]'
+    : 'shadow-[0_10px_20px_-10px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.95)]';
 
   return (
     <button
       type="button"
       onClick={() => onSelect(club.id)}
-      className={`group rounded-[28px] border border-b-[4px] shadow-[0_10px_20px_-10px_rgba(15,23,42,0.18),inset_0_1px_0_rgba(255,255,255,0.95)] p-4 sm:p-5 flex flex-col items-center justify-center gap-3.5 text-center min-h-[144px] hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-4 focus:ring-sky-200 ${visual.tileBgTint}`}
+      title={isNextUpcoming ? 'הפעילות הקרובה ביותר' : undefined}
+      className={`group relative rounded-[28px] border border-b-[4px] ${highlightCls} p-4 sm:p-5 flex flex-col items-center justify-center gap-3.5 text-center min-h-[144px] hover:-translate-y-0.5 transition-all focus:outline-none focus:ring-4 focus:ring-sky-200 ${visual.tileBgTint}`}
     >
       <span
         className={`w-[72px] h-[72px] rounded-[22px] bg-gradient-to-b ${visual.medallionBg} ${visual.medallionShadow} border border-white/50 flex items-center justify-center transition-transform duration-150 group-hover:scale-105`}

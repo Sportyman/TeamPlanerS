@@ -106,7 +106,7 @@ export const mergeClubRosterWithWhatsApp = (params: {
     const status = summary?.personStatusMap[person.id];
     const aliases = matchedMapping?.aliasVoterIds || (matchedMapping ? [matchedMapping.voterId] : []);
     const hist = aliases.map((id) => historicalClass.get(id)).find(Boolean);
-    const freshWaPhoto = matchedMapping?.profilePicUrl || matchedVote?.profilePicUrl;
+    const freshWaPhoto = matchedVote?.profilePicUrl || matchedMapping?.profilePicUrl;
     const hasWhatsAppHostedPhoto = Boolean(person.photoURL && person.photoURL.includes('pps.whatsapp.net'));
     const resolvedPhoto = (!person.photoURL || hasWhatsAppHostedPhoto)
       ? (freshWaPhoto || person.photoURL)

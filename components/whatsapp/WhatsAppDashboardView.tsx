@@ -9,11 +9,10 @@ import { PollSummaryTab } from './PollSummaryTab';
 import { VoterMappingTab } from './VoterMappingTab';
 import { WhatsAppSettingsTab } from './WhatsAppSettingsTab';
 import { formatFirestoreErrorMessage } from '../../services/whatsapp/pollFormatting';
-import { extractPollTargetDate } from '../../services/weather/weatherDefaults';
-import { SeaForecastBanner } from '../weather/SeaForecastBanner';
 import { UnmatchedPollsNotice } from './UnmatchedPollsNotice';
 import { PollManageModal } from './PollManageModal';
 import { RoleStreakSuggestionsBanner } from './RoleStreakSuggestionsBanner';
+import { WhatsAppLogoIcon } from './WhatsAppLogoIcon';
 import { Archive, ArrowRight, Calendar, Download, Link2, RefreshCw } from 'lucide-react';
 import { forceFullSync } from '../../services/syncService';
 import { getClubCapabilities } from '../../services/clubCapabilitiesService';
@@ -49,7 +48,7 @@ export const WhatsAppDashboardView: React.FC = () => {
   const storedDefs = activeClub ? clubSettings[activeClub]?.boatDefinitions : undefined;
   const boatDefs = storedDefs?.length ? storedDefs : activeClub ? getDefaultBoatDefs(activeClub, clubName) : [];
   const { usesSkippers } = getClubCapabilities(currentClubObj || (activeClub ? { id: activeClub, label: '' } : null), boatDefs);
-  const pollTargetDate = activePoll?.targetIsoDate || extractPollTargetDate(activePoll?.question, activePoll?.createdAtMs);
+  const linkedGroupNames = linkedGroupItems.length > 0 ? linkedGroupItems.map((i) => i.name) : clubConfig.linkedGroups;
 
   const handleRefresh = () => { forceFullSync(user?.uid, activeClub); retry(); };
 
@@ -72,6 +71,9 @@ export const WhatsAppDashboardView: React.FC = () => {
           <div className="min-w-0">
             <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">ניהול וואטסאפ וסקרים</h1>
             <p className="text-xs text-slate-500 mt-0.5 truncate">{clubName}</p>
+            {linkedGroupNames.length > 0 && (
+              <p className="text-xs font-semibold text-slate-600 mt-0.5 flex items-center gap-1.5 break-words"><WhatsAppLogoIcon size={12} /><span>{linkedGroupNames.join(' · ')}</span></p>
+            )}
           </div>
 
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0">
@@ -103,11 +105,11 @@ export const WhatsAppDashboardView: React.FC = () => {
 
       {!isLoading && activeClub && (
         <div className={`border rounded-2xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${linkedGroupItems.length === 0 ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-white'}`}>
-          <div className="flex items-center gap-2 text-xs min-w-0">
-            <Link2 size={15} className={linkedGroupItems.length === 0 ? 'text-amber-700 shrink-0' : 'text-emerald-700 shrink-0'} />
+          <div className="flex items-start gap-2 text-xs min-w-0">
+            <Link2 size={15} className={linkedGroupItems.length === 0 ? 'text-amber-700 shrink-0 mt-0.5' : 'text-emerald-700 shrink-0 mt-0.5'} />
             <span className="font-bold text-slate-700 shrink-0">קבוצת החוג:</span>
-            <span className="font-bold text-slate-900 truncate">
-              {linkedGroupItems.length > 0 ? linkedGroupItems.map((i) => i.name).join(' · ') : 'טרם שויכה קבוצת וואטסאפ'}
+            <span className="font-bold text-slate-900 break-words">
+              {linkedGroupNames.length > 0 ? linkedGroupNames.join(' · ') : 'טרם שויכה קבוצת וואטסאפ'}
             </span>
           </div>
           <Link to="/app/whatsapp/pairing" className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5 shrink-0 min-h-[40px]">
@@ -139,7 +141,6 @@ export const WhatsAppDashboardView: React.FC = () => {
         </div>
       )}
 
-      {!isLoading && currentClubObj && <SeaForecastBanner club={currentClubObj} dateOverride={pollTargetDate} isAdmin={isClubAdmin} compact />}
       {!isLoading && <RoleStreakSuggestionsBanner suggestions={roleSuggestions} onAccept={acceptRoleSuggestion} onDismiss={dismissRoleSuggestion} />}
 
       <nav aria-label="לשוניות וואטסאפ" className="grid grid-cols-3 sm:inline-grid sm:grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-auto">

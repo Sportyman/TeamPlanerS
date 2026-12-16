@@ -100,7 +100,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
             <WhatsAppLogoIcon size={14} />
             <span>ייבוא ({mappings.length})</span>
           </button>
-          {unmatchedCount > 0 && (
+          {linkedGroups.length === 0 && unmatchedCount > 0 && (
             <button
               type="button"
               onClick={onOpenManage}

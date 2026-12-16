@@ -85,8 +85,8 @@ service cloud.firestore {
         && (!('phone' in data) || data.phone == null || (data.phone is string && data.phone.size() <= 50))
         && (!('uid' in data) || data.uid == null || (data.uid is string && data.uid.size() <= 160))
         && (!('clubId' in data) || data.clubId == null || (data.clubId is string && data.clubId.size() <= 80))
-        && (!('aliasVoterIds' in data) || (data.aliasVoterIds is list && data.aliasVoterIds.size() <= 25))
-        && (!('groups' in data) || (data.groups is list && data.groups.size() <= 40));
+        && (!('aliasVoterIds' in data) || data.aliasVoterIds == null || (data.aliasVoterIds is list && data.aliasVoterIds.size() <= 40))
+        && (!('groups' in data) || data.groups == null || ((data.groups is list || data.groups is map) && data.groups.size() <= 40));
     }
 
     function isValidSharedPairing(data) {

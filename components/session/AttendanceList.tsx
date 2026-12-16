@@ -288,7 +288,7 @@ export const AttendanceList: React.FC<AttendanceListProps> = ({
         </button>
       </div>
 
-      {unmatchedPolls.length > 0 && (
+      {linkedGroupNames.length === 0 && unmatchedPolls.length > 0 && (
         <UnmatchedPollsNotice
           clubId={activeClub || undefined}
           userId={user?.uid}

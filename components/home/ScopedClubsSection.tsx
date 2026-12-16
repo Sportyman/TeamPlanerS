@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ArrowLeft, Bike, Calendar, Clock, Compass, LayoutGrid, List, MapPin, Mountain, Settings2, Ship, Waves } from 'lucide-react';
 import { PendingMembershipEntry, ScopedClubEntry } from '../../services/auth/clubVisibilityService';
 import { computeNextClubSession } from '../../services/scheduleService';
+import { findClosestUpcomingClubId } from '../../services/homeUpcomingClub';
 import { ManagementTier } from '../../types/rbac';
 import { ClubEmblemTile } from './ClubEmblemTile';
 import { buildClubPaletteMap, resolveClubVisualPalette } from '../../services/clubVisualPalette';
@@ -36,6 +37,7 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
 }) => {
   const [viewMode, setViewMode] = useState<ClubsViewMode>(() => readInitialViewMode());
   const paletteMap = useMemo(() => buildClubPaletteMap(authorizedClubs.map((e) => e.club)), [authorizedClubs]);
+  const closestClubId = useMemo(() => findClosestUpcomingClubId(authorizedClubs.map((e) => e.club)), [authorizedClubs]);
 
   const handleSetViewMode = (mode: ClubsViewMode) => {
     setViewMode(mode);
@@ -100,6 +102,7 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
                   key={entry.club.id}
                   club={entry.club}
                   palette={paletteMap.get(entry.club.id)}
+                  isNextUpcoming={entry.club.id === closestClubId}
                   onSelect={onSelectClub}
                 />
               ))}
@@ -110,9 +113,10 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
                 const upcoming = computeNextClubSession(entry.club);
                 const visual = paletteMap.get(entry.club.id) || resolveClubVisualPalette(entry.club);
                 const canManageClub = entry.tier >= ManagementTier.CLUB_COORDINATOR;
+                const isNextUpcoming = entry.club.id === closestClubId;
 
                 return (
-                  <article key={entry.club.id} className={`surface-3d rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4 ${visual.cardBorderTop}`}>
+                  <article key={entry.club.id} className={`surface-3d rounded-3xl p-4 sm:p-5 flex flex-col justify-between gap-4 ${visual.cardBorderTop} ${isNextUpcoming ? 'ring-2 ring-sky-300/75 shadow-[0_0_24px_-4px_rgba(56,189,248,0.38)]' : ''}`}>
                     <div className="space-y-2.5">
                       <div className="flex items-start justify-between gap-3">
                         <div className="flex items-center gap-3 min-w-0">

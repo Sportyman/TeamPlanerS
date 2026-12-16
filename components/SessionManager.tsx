@@ -11,6 +11,7 @@ import { LoadingScreen } from './layout/LoadingScreen';
 import { UpcomingSessionBanner } from './schedule/UpcomingSessionBanner';
 import { VoteAlertsBanner } from './whatsapp/VoteAlertsBanner';
 import { UnlinkedGroupNotice } from './whatsapp/UnlinkedGroupNotice';
+import { WhatsAppLogoIcon } from './whatsapp/WhatsAppLogoIcon';
 import { SeaForecastBanner } from './weather/SeaForecastBanner';
 import { MarinaWeatherCard } from './weather/MarinaWeatherCard';
 import { useWhatsAppPolls } from '../hooks/useWhatsAppPolls';
@@ -118,11 +119,17 @@ export const SessionManager: React.FC = () => {
 
   const clubWxCfg = currentClubObj ? (currentClubObj.weatherConfig || getDefaultWeatherConfig(currentClubObj.id, currentClubObj.label)) : null;
   const showClubWeather = Boolean(clubWxCfg?.enabled && currentClubObj && computeNextClubSession(currentClubObj));
+  const linkedGroupNames = whatsappState.linkedGroupItems.length > 0 ? whatsappState.linkedGroupItems.map((i) => i.name) : whatsappState.clubConfig.linkedGroups;
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
-      <div className="flex items-center justify-between gap-2 print:hidden">
-        <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate min-w-0 flex-1">{currentClubLabel || 'פעילות'}</h1>
+      <div className="flex items-start justify-between gap-2 print:hidden">
+        <div className="min-w-0 flex-1">
+          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 truncate">{currentClubLabel || 'פעילות'}</h1>
+          {linkedGroupNames.length > 0 && (
+            <p className="text-xs font-semibold text-slate-500 mt-0.5 flex items-center gap-1.5 break-words"><WhatsAppLogoIcon size={12} /><span>{linkedGroupNames.join(' · ')}</span></p>
+          )}
+        </div>
         {step === 3 && (
           <button type="button" onClick={handleReset} className="min-h-[40px] px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <RotateCcw size={15} /> <span>איפוס אימון</span>
@@ -130,12 +137,8 @@ export const SessionManager: React.FC = () => {
         )}
       </div>
 
-      {!whatsappState.isLoading && !whatsappState.error && whatsappState.linkedGroupItems.length === 0 && whatsappState.clubConfig.linkedGroups.length === 0 && (
-        <UnlinkedGroupNotice
-          availableGroups={whatsappState.availableGroups}
-          onLinkGroup={whatsappState.linkClubGroup}
-          onRetry={whatsappState.retry}
-        />
+      {!whatsappState.isLoading && !whatsappState.error && linkedGroupNames.length === 0 && (
+        <UnlinkedGroupNotice availableGroups={whatsappState.availableGroups} onLinkGroup={whatsappState.linkClubGroup} onRetry={whatsappState.retry} />
       )}
 
       {step !== 3 && <UpcomingSessionBanner club={currentClubObj} canEdit={isStaff} />}

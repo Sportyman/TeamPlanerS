@@ -73,7 +73,7 @@ export const enrichExistingClubMembersFromPoll = async ({
       (voter ? cleanWhatsAppPhone(voter.phone, voter.voterId) : undefined) ||
       (mapping ? getMappingCanonicalPhone(mapping) : undefined) ||
       '';
-    const freshWaPhoto = mapping?.profilePicUrl || voter?.profilePicUrl;
+    const freshWaPhoto = voter?.profilePicUrl || mapping?.profilePicUrl;
     const canRefreshWaPic = !existing.photoURL || existing.photoURL.includes('pps.whatsapp.net');
     const nextPhoto = freshWaPhoto && canRefreshWaPic ? freshWaPhoto : existing.photoURL;
     const nextPhone = !normPhone && cleanPhone ? cleanPhone : existing.phone;

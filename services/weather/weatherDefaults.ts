@@ -11,30 +11,13 @@ export const toWindUnitValue = (kmh: number | null, unit: WindUnit): number | nu
 
 export const formatWindUnitLabel = (unit: WindUnit): string => (unit === 'KN' ? 'קשר' : 'קמ"ש');
 
-export const isSailingClub = (clubId: string, label = ''): boolean => {
-  const combined = `${clubId} ${label}`.toLowerCase();
-  return clubId === 'SAILING' || combined.includes('שייט') || combined.includes('sailing');
-};
-
-export const getDefaultWeatherConfig = (clubId: string, label = ''): ClubWeatherConfig => {
-  if (isSailingClub(clubId, label)) {
-    return {
-      enabled: true,
-      maxWaveCm: 90,
-      maxWindSpeed: 15,
-      windUnit: 'KN',
-      actionOnExceed: 'RECOMMEND_CANCEL',
-    };
-  }
-  return {
-    enabled: true,
-    maxWaveCm: 80,
-    maxWindSpeed: 15,
-    windUnit: 'KMH',
-    actionOnExceed: 'RECOMMEND_RELOCATE',
-    fallbackLocationName: 'מרכז דניאל',
-  };
-};
+export const getDefaultWeatherConfig = (_clubId = '', _label = ''): ClubWeatherConfig => ({
+  enabled: true,
+  maxWaveCm: 100,
+  maxWindSpeed: 15,
+  windUnit: 'KN',
+  actionOnExceed: 'RECOMMEND_CANCEL',
+});
 
 export const COASTAL_PRESET_COORDS: Array<{ keywords: string[]; name: string; lat: number; lng: number }> = [
   { keywords: ['מרינה תל אביב', 'אתגרים תל אביב', 'תל אביב', 'גבעת עלייה', 'דולפינריום'], name: 'חוף / מרינה תל אביב', lat: 32.0872, lng: 34.7646 },

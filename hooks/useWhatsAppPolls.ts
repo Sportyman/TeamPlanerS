@@ -89,7 +89,9 @@ export const useWhatsAppPolls = () => {
     clubId: activeClub, clubPeople, mappings: clubMappings, summary, historicalVotes, keywordRules: clubConfig.keywordRules, usesSkippers,
   }), [activeClub, clubPeople, clubMappings, summary, historicalVotes, clubConfig.keywordRules, usesSkippers]);
 
-  const voteAlerts = useMemo(() => enrichVoteAlertsWithContacts(rawVoteAlerts, clubMappings, effectiveClubPeople), [rawVoteAlerts, clubMappings, effectiveClubPeople]);
+  const relevantPollIds = useMemo(() => new Set(relevantPolls.map((p) => p.pollId)), [relevantPolls]);
+  const activeRawVoteAlerts = useMemo(() => (isLoading ? [] : rawVoteAlerts.filter((a) => relevantPollIds.has(a.pollId))), [isLoading, rawVoteAlerts, relevantPollIds]);
+  const voteAlerts = useMemo(() => enrichVoteAlertsWithContacts(activeRawVoteAlerts, clubMappings, effectiveClubPeople), [activeRawVoteAlerts, clubMappings, effectiveClubPeople]);
   const syncCandidates = useMemo(() => findAutoSyncCandidates(clubMappings, clubPeople, activeClub || undefined), [clubMappings, clubPeople, activeClub]);
   const lastLogSigRef = useRef<string>('');
   useEffect(() => {
@@ -104,6 +106,7 @@ export const useWhatsAppPolls = () => {
 
   useEffect(() => {
     if (!activeClub || isLoading || isInitialLoading) return;
+    rawVoteAlerts.forEach((a) => { if (!relevantPollIds.has(a.pollId)) dismissVoteAlert(activeClub, a.id); });
     const currentIds = sessions[activeClub]?.presentPersonIds || [];
     if (relevantPolls.length === 0) {
       autoCheckedPollByClub.delete(activeClub);
@@ -151,7 +154,7 @@ export const useWhatsAppPolls = () => {
       }
     }
     if (hasExistingTeams) syncLiveSessionRoster(effectiveClubPeople, effectiveIds, clubCapabilities);
-  }, [activeClub, isLoading, isInitialLoading, relevantPolls.length, selectedPollId, votesLoadedPollId, summary, effectiveClubPeople, clubCapabilities, sessions, setBulkAttendance, clearStalePollTeams, syncLiveSessionRoster, addNotification, addVoteAlerts, recentChangedVoters]);
+  }, [activeClub, isLoading, isInitialLoading, relevantPolls.length, relevantPollIds, rawVoteAlerts, dismissVoteAlert, selectedPollId, votesLoadedPollId, summary, effectiveClubPeople, clubCapabilities, sessions, setBulkAttendance, clearStalePollTeams, syncLiveSessionRoster, addNotification, addVoteAlerts, recentChangedVoters]);
 
   useEffect(() => {
     if (!activeClub || isLoading || isInitialLoading) return;

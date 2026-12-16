@@ -19,11 +19,11 @@ export const ClubWeatherSettingsView: React.FC<ClubWeatherSettingsViewProps> = (
   const [draft, setDraft] = useState<ClubWeatherConfig>(() => club.weatherConfig || getDefaultWeatherConfig(club.id, club.label));
   const [saving, setSaving] = useState(false);
 
-  const applyPreset = (type: 'SAILING' | 'KAYAK') => {
-    if (type === 'SAILING') {
-      setDraft((d) => ({ ...d, enabled: true, maxWaveCm: 90, maxWindSpeed: 15, windUnit: 'KN', actionOnExceed: 'RECOMMEND_CANCEL' }));
+  const applyPreset = (action: 'RECOMMEND_CANCEL' | 'RECOMMEND_RELOCATE') => {
+    if (action === 'RECOMMEND_CANCEL') {
+      setDraft((d) => ({ ...d, enabled: true, maxWaveCm: 100, maxWindSpeed: 15, windUnit: 'KN', actionOnExceed: 'RECOMMEND_CANCEL' }));
     } else {
-      setDraft((d) => ({ ...d, enabled: true, maxWaveCm: 80, maxWindSpeed: 15, windUnit: 'KMH', actionOnExceed: 'RECOMMEND_RELOCATE', fallbackLocationName: d.fallbackLocationName || 'מרכז דניאל' }));
+      setDraft((d) => ({ ...d, enabled: true, maxWaveCm: 100, maxWindSpeed: 15, windUnit: 'KMH', actionOnExceed: 'RECOMMEND_RELOCATE', fallbackLocationName: d.fallbackLocationName || 'מרכז דניאל' }));
     }
   };
 
@@ -32,7 +32,7 @@ export const ClubWeatherSettingsView: React.FC<ClubWeatherSettingsViewProps> = (
     if (saving) return;
     const clean: ClubWeatherConfig = {
       ...draft,
-      maxWaveCm: Math.max(10, Math.min(500, Number(draft.maxWaveCm) || 90)),
+      maxWaveCm: Math.max(10, Math.min(500, Number(draft.maxWaveCm) || 100)),
       maxWindSpeed: Math.max(3, Math.min(120, Number(draft.maxWindSpeed) || 15)),
       customWarningNote: draft.customWarningNote?.trim() || undefined,
     };
@@ -108,11 +108,11 @@ export const ClubWeatherSettingsView: React.FC<ClubWeatherSettingsViewProps> = (
             <span>תבניות סף מוכנות למילוי מהיר:</span>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" onClick={() => applyPreset('SAILING')} className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-200 text-xs font-bold text-slate-800 min-h-[44px]">
-              שייט תחרותי (90 ס״מ · 15 קשר · המלצה לביטול)
+            <button type="button" onClick={() => applyPreset('RECOMMEND_CANCEL')} className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-200 text-xs font-bold text-slate-800 min-h-[44px]">
+              ברירת מחדל — ים פתוח (100 ס״מ גלים · 15 קשר רוח · המלצה לביטול)
             </button>
-            <button type="button" onClick={() => applyPreset('KAYAK')} className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-200 text-xs font-bold text-slate-800 min-h-[44px]">
-              קיאקים (80 ס״מ · 15 קמ״ש · העברה למרכז דניאל)
+            <button type="button" onClick={() => applyPreset('RECOMMEND_RELOCATE')} className="px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-sky-50 hover:border-sky-200 text-xs font-bold text-slate-800 min-h-[44px]">
+              מים שקטים (100 ס״מ גלים · 15 קמ״ש רוח · העברה למרכז דניאל)
             </button>
           </div>
         </div>
@@ -142,8 +142,8 @@ export const ClubWeatherSettingsView: React.FC<ClubWeatherSettingsViewProps> = (
           <label className="block text-xs font-bold text-slate-700">המלצה מוצגת בעת חריגה מהסף (ללא פעולה אוטומטית):</label>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {([
-              { id: 'RECOMMEND_CANCEL', title: 'המלץ על ביטול / דחייה', desc: 'מתאים לשייט תחרותי או יציאה לים פתוח' },
-              { id: 'RECOMMEND_RELOCATE', title: 'המלץ על החלפת מיקום', desc: 'מתאים להעברת קיאקים למים שקטים (כגון מרכז דניאל)' },
+              { id: 'RECOMMEND_CANCEL', title: 'המלץ על ביטול / דחייה', desc: 'מתאים לפעילות בים פתוח בעת חריגה מהסף' },
+              { id: 'RECOMMEND_RELOCATE', title: 'המלץ על החלפת מיקום', desc: 'מתאים להעברת פעילות למים שקטים (כגון מרכז דניאל)' },
             ] as Array<{ id: SeaAlertAction; title: string; desc: string }>).map((opt) => (
               <button key={opt.id} type="button" onClick={() => setDraft((d) => ({ ...d, actionOnExceed: opt.id }))} className={`p-3 rounded-2xl border text-right transition-all ${draft.actionOnExceed === opt.id ? 'border-sky-500 bg-sky-50/70' : 'border-slate-200 hover:border-slate-300'}`}>
                 <div className="text-xs font-black text-slate-900">{opt.title}</div>
