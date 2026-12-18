@@ -131,7 +131,7 @@ export const SessionManager: React.FC = () => {
           )}
         </div>
         {step === 3 && (
-          <button type="button" onClick={handleReset} className="min-h-[40px] px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+          <button type="button" onClick={handleReset} data-tooltip="איפוס האימון ומחיקת השיבוצים הקיימים בלוח" className="min-h-[40px] px-3 sm:px-4 rounded-xl text-xs sm:text-sm font-bold text-red-600 hover:bg-red-50 flex items-center gap-1.5 shrink-0 whitespace-nowrap">
             <RotateCcw size={15} /> <span>איפוס אימון</span>
           </button>
         )}
@@ -160,7 +160,7 @@ export const SessionManager: React.FC = () => {
               <span className="text-xs font-medium text-amber-800">מומלץ לשבץ מחדש כדי שהלוח יהיה מעודכן.</span>
             </div>
           </div>
-          <button onClick={handleRemixPrompt} className="min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white px-4 rounded-xl text-sm font-bold whitespace-nowrap">ערבב שוב</button>
+          <button onClick={handleRemixPrompt} data-tooltip="מעבר לשלב הציוד ושיבוץ מחדש של הצוותים" className="min-h-[44px] bg-amber-600 hover:bg-amber-700 text-white px-4 rounded-xl text-sm font-bold whitespace-nowrap">ערבב שוב</button>
         </div>
       )}
 

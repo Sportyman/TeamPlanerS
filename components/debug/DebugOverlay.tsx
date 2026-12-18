@@ -23,7 +23,7 @@ export const DebugOverlay: React.FC = () => {
               <Bug size={18} className="text-brand-400" />
               <span className="font-black text-xs uppercase tracking-widest">Debug Menu · v{APP_VERSION}</span>
             </div>
-            <button onClick={() => { setIsOpen(false); setConfirmReset(false); }} className="p-1 hover:bg-white/10 rounded-full">
+            <button onClick={() => { setIsOpen(false); setConfirmReset(false); }} data-tooltip="סגירת תפריט כלי הבדיקה" aria-label="סגור" className="p-1 hover:bg-white/10 rounded-full">
               <X size={18} />
             </button>
           </div>
@@ -52,6 +52,7 @@ export const DebugOverlay: React.FC = () => {
                   key={f}
                   type="button"
                   onClick={() => setFilter(f)}
+                  data-tooltip={f === 'ALL' ? 'הצגת כל רשומות היומן' : f === 'WA' ? 'סינון אירועי וואטסאפ וסקרים בלבד' : 'סינון שגיאות ואזהרות מערכת בלבד'}
                   className={`flex-1 py-1 rounded-md transition-colors ${filter === f ? 'bg-brand-600 text-white' : 'bg-white/5 text-slate-400 hover:text-white'}`}
                 >
                   {f === 'ALL' ? 'הכל' : f === 'WA' ? 'וואטסאפ' : 'שגיאות/אזהרות'}
@@ -113,7 +114,7 @@ export const DebugOverlay: React.FC = () => {
           <div className="text-[10px] text-slate-400 italic text-center">Super Admin only · PII masked in exported logs.</div>
         </div>
       ) : (
-        <button onClick={() => setIsOpen(true)} className="bg-slate-900/80 backdrop-blur-md text-white p-4 rounded-full shadow-xl hover:bg-slate-900 transition-all group border border-white/10" title="Open Debug Tools">
+        <button onClick={() => setIsOpen(true)} className="bg-slate-900/80 backdrop-blur-md text-white p-4 rounded-full shadow-xl hover:bg-slate-900 transition-all group border border-white/10" data-tooltip="פתיחת תפריט כלי בדיקה ויומן אירועים" aria-label="פתיחת כלי בדיקה">
           <Terminal size={24} className="group-hover:scale-110 transition-transform" />
         </button>
       )}

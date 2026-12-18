@@ -107,7 +107,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
       <aside className={`fixed top-0 right-0 h-full w-72 max-w-[85vw] bg-white shadow-2xl z-[60] transform transition-transform duration-300 ease-in-out flex flex-col ${isMenuOpen ? 'translate-x-0' : 'translate-x-full'}`}>
         <div className="p-4 border-b border-sky-100 bg-[#F4F8FC] flex items-center justify-between gap-2">
           <BrandHeaderLink subtitle={currentClub?.label} onBeforeNavigate={() => setIsMenuOpen(false)} />
-          <button onClick={() => setIsMenuOpen(false)} className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 rounded-xl hover:bg-white shrink-0" aria-label="סגור תפריט"><X size={22} /></button>
+          <button onClick={() => setIsMenuOpen(false)} data-tooltip="סגירת תפריט הניווט" className="min-h-[44px] min-w-[44px] flex items-center justify-center text-slate-500 rounded-xl hover:bg-white shrink-0" aria-label="סגור תפריט"><X size={22} /></button>
         </div>
         <div className="flex-1 overflow-y-auto p-3 space-y-1">
           <NavLink to="/app" icon={<Calendar size={18} />} text="ניהול אימון" />
@@ -118,8 +118,8 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
           <div className="pt-1"><PWAInstallButton variant="menu" onAfterTrigger={() => setIsMenuOpen(false)} /></div>
         </div>
         <div className="p-3 border-t border-slate-100 bg-slate-50 space-y-1">
-          <button onClick={() => navigate('/')} className="w-full min-h-[44px] flex items-center gap-3 px-4 text-slate-700 hover:text-brand-700 font-bold text-sm rounded-xl"><Home size={18} /><span>דף הבית</span></button>
-          <button onClick={handleLogout} className="w-full min-h-[44px] flex items-center gap-3 px-4 text-red-600 hover:bg-red-50 font-bold text-sm rounded-xl"><LogOut size={18} /><span>התנתקות</span></button>
+          <button onClick={() => navigate('/')} data-tooltip="חזרה למסך הבית ובחירת החוגים" className="w-full min-h-[44px] flex items-center gap-3 px-4 text-slate-700 hover:text-brand-700 font-bold text-sm rounded-xl"><Home size={18} /><span>דף הבית</span></button>
+          <button onClick={handleLogout} data-tooltip="התנתקות מהחשבון במכשיר זה" className="w-full min-h-[44px] flex items-center gap-3 px-4 text-red-600 hover:bg-red-50 font-bold text-sm rounded-xl"><LogOut size={18} /><span>התנתקות</span></button>
         </div>
       </aside>
 
@@ -127,7 +127,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
           <div className="relative flex justify-between h-14 items-center gap-2">
             <div className="flex items-center gap-1 min-w-0">
-              <button onClick={() => setIsMenuOpen(!isMenuOpen)} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-700 hover:bg-sky-50 transition-colors shrink-0" aria-label="תפריט"><Menu size={23} /></button>
+              <button onClick={() => setIsMenuOpen(!isMenuOpen)} data-tooltip="פתיחת תפריט הניווט בין מסכי החוג" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-700 hover:bg-sky-50 transition-colors shrink-0" aria-label="תפריט"><Menu size={23} /></button>
               <BrandHeaderLink subtitle={currentClub?.label} />
               <TempScreenshotButton />
               <TempLogButton />
@@ -136,7 +136,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
             <div className="flex items-center gap-1.5 shrink-0">
               <div className="hidden sm:block"><PWAInstallButton /></div>
               <div className="relative">
-                <button onClick={() => { setIsNotifOpen(!isNotifOpen); clearUnread(); }} className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-brand-700 hover:bg-sky-50 transition-colors relative" aria-label="התראות">
+                <button onClick={() => { setIsNotifOpen(!isNotifOpen); clearUnread(); }} data-tooltip="צפייה בהתראות ועדכונים אחרונים" className="min-h-[44px] min-w-[44px] flex items-center justify-center rounded-xl text-slate-500 hover:text-brand-700 hover:bg-sky-50 transition-colors relative" aria-label="התראות">
                   <Bell size={20} />
                   {unreadCount > 0 && <span className="absolute top-2.5 right-2.5 w-2.5 h-2.5 bg-red-500 rounded-full border-2 border-white" />}
                 </button>
@@ -144,7 +144,7 @@ export const MainLayout: React.FC<{ children: React.ReactNode }> = ({ children }
                   <>
                     <div className="fixed inset-0 z-[65]" onClick={() => setIsNotifOpen(false)} aria-hidden="true" />
                     <div className="absolute top-full left-0 mt-2 w-72 bg-white rounded-2xl shadow-2xl border border-sky-100 overflow-hidden z-[70]">
-                      <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex justify-between items-center"><span className="text-xs font-extrabold text-slate-600">התראות</span><button onClick={() => setIsNotifOpen(false)} className="p-1" aria-label="סגור התראות"><X size={16} className="text-slate-400" /></button></div>
+                      <div className="px-4 py-3 bg-slate-50 border-b border-slate-100 flex justify-between items-center"><span className="text-xs font-extrabold text-slate-600">התראות</span><button onClick={() => setIsNotifOpen(false)} data-tooltip="סגירת חלונית ההתראות" className="p-1" aria-label="סגור התראות"><X size={16} className="text-slate-400" /></button></div>
                       <div className="max-h-80 overflow-y-auto divide-y divide-slate-100">
                         {notifications.length === 0 ? <div className="p-8 text-center text-slate-400 text-xs">אין התראות חדשות</div> : notifications.map((n) => {
                           const target = resolveNotificationTarget(n);

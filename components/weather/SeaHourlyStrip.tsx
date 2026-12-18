@@ -4,6 +4,7 @@ import { HourlyMarinePoint, SeaAlertEvaluation, SeaTrendNotice, WindUnit } from 
 import { toWindUnitValue } from '../../services/weather/weatherDefaults';
 import { getWeatherConditionInfo } from '../../services/weather/weatherConditionFormat';
 import { summarizeHourlyWindowTrends } from '../../services/weather/seaHourlyTrend';
+import { formatHourlyRainBadgeText } from '../../services/weather/rainSummaryFormatter';
 import { ActivityWeatherProfile } from '../../services/weather/activityWeatherProfiles';
 import { WeatherConditionIcon } from './WeatherConditionIcon';
 
@@ -109,10 +110,11 @@ export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
               const g = toWindUnitValue(pt.windGustsKmh, windUnit);
               const ptH = Number(pt.isoHour.slice(11, 13));
               const inSession = ptH >= sH && ptH <= eH;
+              const rainBadge = formatHourlyRainBadgeText(pt);
               return (
                 <div
                   key={pt.isoHour}
-                  className={`min-w-[106px] flex-1 shrink-0 snap-start rounded-xl border px-2.5 py-2 tabular-nums space-y-1 flex flex-col justify-between ${inSession ? 'bg-white border-sky-300 shadow-2xs' : 'bg-white/75 border-slate-200/90'}`}
+                  className={`min-w-[112px] flex-1 shrink-0 snap-start rounded-xl border px-2.5 py-2 tabular-nums space-y-1 flex flex-col justify-between ${inSession ? 'bg-white border-sky-300 shadow-2xs' : 'bg-white/75 border-slate-200/90'}`}
                 >
                   <div className="flex items-center justify-between gap-1">
                     <span className="text-xs font-black text-slate-900">{pt.hourLabel}</span>
@@ -122,6 +124,9 @@ export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
                     <div className="text-xs font-bold text-sky-800 whitespace-nowrap">{pt.waveHeightCm !== null ? `גלים: ${pt.waveHeightCm} ס"מ` : 'גלים: —'}</div>
                     <div className="text-xs font-bold text-slate-900 whitespace-nowrap">{w !== null ? `רוח: ${w} ${unitLabel}` : 'רוח: —'}</div>
                     {g !== null && <div className="text-[11px] font-semibold text-slate-600 whitespace-nowrap">{`משבים: ${g} ${unitLabel}`}</div>}
+                    <div className={`text-[11px] truncate ${rainBadge.hasRain ? 'font-bold text-sky-700' : 'font-medium text-slate-400'}`}>
+                      {rainBadge.text}
+                    </div>
                   </div>
                   <div className="flex items-center gap-1 text-[11px] font-bold text-slate-600 truncate">
                     <WeatherConditionIcon code={pt.weatherCode} isDay={pt.isDay} dayPhase={pt.dayPhase} size={12} />
@@ -134,7 +139,7 @@ export const SeaHourlyStrip: React.FC<SeaHourlyStripProps> = ({
               );
             })}
           </div>
-          <p className="text-[11px] font-medium text-slate-600">בדיקת הסף מבוצעת לפי השעות המסומנות &quot;בפעילות&quot;; שאר השעות מוצגות למעקב לפני ואחרי הפעילות.</p>
+          <p className="text-[11px] font-medium text-slate-600">בדיקת הסף מבוצעת לפי השעות המסומנות &quot;בפעילות&quot; (גלים ורוח בלבד); מידע הגשם מוצג להבנת התנאים ואינו תנאי סף.</p>
         </div>
       )}
     </div>

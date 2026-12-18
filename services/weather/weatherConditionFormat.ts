@@ -50,14 +50,16 @@ export const getWeatherConditionInfo = (
   }
   if (code === 3) return { kind: 'CLOUDY', label: 'מעונן', shortLabel: 'מעונן' };
   if (code === 45 || code === 48) return { kind: 'FOG', label: 'ערפל / אובך', shortLabel: 'ערפל' };
-  if (code === 51) return { kind: 'DRIZZLE', label: 'טיפות · טפטוף קל', shortLabel: 'טיפות' };
+  if (code === 51) return { kind: 'DRIZZLE', label: 'טיפות / טפטוף קל', shortLabel: 'טיפות' };
   if (code >= 53 && code <= 57) return { kind: 'DRIZZLE', label: 'טפטוף מתמשך', shortLabel: 'טפטוף' };
-  if (code === 61 || code === 80) return { kind: 'LIGHT_RAIN', label: 'גשם קל', shortLabel: 'גשם קל' };
-  if (code === 63 || code === 81) return { kind: 'RAIN', label: 'גשם', shortLabel: 'גשם' };
-  if (code === 65 || code === 82) return { kind: 'HEAVY_RAIN', label: 'מבול · גשם כבד', shortLabel: 'מבול' };
+  if (code === 61) return { kind: 'LIGHT_RAIN', label: 'גשם קל', shortLabel: 'גשם קל' };
+  if (code === 80) return { kind: 'LIGHT_RAIN', label: 'ממטרים קלים', shortLabel: 'ממטרים קלים' };
+  if (code === 63) return { kind: 'RAIN', label: 'גשם בינוני', shortLabel: 'גשם בינוני' };
+  if (code === 81) return { kind: 'RAIN', label: 'ממטרים לפרקים', shortLabel: 'ממטרים' };
+  if (code === 65 || code === 82) return { kind: 'HEAVY_RAIN', label: 'גשם כבד', shortLabel: 'גשם כבד' };
   if (code === 66 || code === 67) return { kind: 'RAIN', label: 'גשם קר', shortLabel: 'גשם קר' };
   if (code >= 71 && code <= 77) return { kind: 'RAIN', label: 'ברד / משקעים', shortLabel: 'משקעים' };
-  if (code >= 95) return { kind: 'STORM', label: 'סופת רעמים ומבול', shortLabel: 'סופה' };
+  if (code >= 95) return { kind: 'STORM', label: 'סופת רעמים וגשם', shortLabel: 'סופת רעמים' };
   return { kind: 'CLOUDY', label: 'מעונן', shortLabel: 'מעונן' };
 };
 

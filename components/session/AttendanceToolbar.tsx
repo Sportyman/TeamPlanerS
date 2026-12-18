@@ -32,7 +32,7 @@ export const AttendanceToolbar: React.FC<AttendanceToolbarProps> = ({
     <div className="min-w-0 border-b border-sky-100 pb-3">
       <div className="flex items-center gap-2.5 flex-wrap">
         <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">מי הגיע היום?</h2>
-        <button onClick={onAddQuick} className="min-h-[36px] tile-3d text-brand-700 px-3 rounded-xl flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
+        <button onClick={onAddQuick} data-tooltip="הוספת משתתף קבוע או אורח חד-פעמי לאימון" className="min-h-[36px] tile-3d text-brand-700 px-3 rounded-xl flex items-center gap-1.5 text-xs font-extrabold whitespace-nowrap">
           <UserPlus size={14} /> הוספת משתתף / אורח
         </button>
       </div>
@@ -86,10 +86,10 @@ export const AttendanceToolbar: React.FC<AttendanceToolbarProps> = ({
           <Undo2 size={13} className="shrink-0" /> <span>ביטול</span>
         </button>
       )}
-      <button onClick={onSelectAll} className="min-h-[38px] flex-1 sm:flex-initial justify-center flex items-center gap-1 px-1.5 sm:px-3 tile-3d text-slate-800 rounded-xl font-extrabold text-[11px] sm:text-[13px] whitespace-nowrap min-w-0">
+      <button onClick={onSelectAll} data-tooltip="סימון כל המשתתפים ברשימה כנוכחים" className="min-h-[38px] flex-1 sm:flex-initial justify-center flex items-center gap-1 px-1.5 sm:px-3 tile-3d text-slate-800 rounded-xl font-extrabold text-[11px] sm:text-[13px] whitespace-nowrap min-w-0">
         <CheckSquare size={13} className="shrink-0" /> <span>בחר הכל</span>
       </button>
-      <button onClick={onClearAll} className="min-h-[38px] flex-1 sm:flex-initial justify-center flex items-center gap-1 px-1.5 sm:px-3 tile-3d text-slate-800 rounded-xl font-extrabold text-[11px] sm:text-[13px] whitespace-nowrap min-w-0">
+      <button onClick={onClearAll} data-tooltip="ביטול הסימון מכל המשתתפים ברשימה" className="min-h-[38px] flex-1 sm:flex-initial justify-center flex items-center gap-1 px-1.5 sm:px-3 tile-3d text-slate-800 rounded-xl font-extrabold text-[11px] sm:text-[13px] whitespace-nowrap min-w-0">
         <Square size={13} className="shrink-0" /> <span>נקה</span>
       </button>
     </div>

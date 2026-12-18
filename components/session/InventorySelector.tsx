@@ -77,7 +77,7 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
             <span className="whitespace-nowrap">נוכחים: <strong className="font-bold text-slate-800">{presentPeople.length}</strong></span>
           </div>
         </div>
-        <button onClick={() => navigate('/app/manage?view=INVENTORY')} className="min-h-[38px] text-xs font-bold text-brand-700 tile-3d px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 shrink-0 whitespace-nowrap">
+        <button onClick={() => navigate('/app/manage?view=INVENTORY')} data-tooltip="מעבר להגדרת סוגי הכלים והקיבולת של החוג" className="min-h-[38px] text-xs font-bold text-brand-700 tile-3d px-2.5 sm:px-3 rounded-xl flex items-center gap-1.5 shrink-0 whitespace-nowrap">
           <Settings size={14} /> הגדר ציוד
         </button>
       </div>
@@ -90,11 +90,11 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
               <span>{hasDivergedFromRecommended ? 'המלצת מערכת (הציוד שונה ידנית)' : 'ברירת מחדל מומלצת למשתתפי היום'}</span>
             </div>
             <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto min-w-0">
-              <button type="button" onClick={() => setShowParticipants((v) => !v)} className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl tile-3d text-slate-700 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
+              <button type="button" onClick={() => setShowParticipants((v) => !v)} data-tooltip="פתיחה או סגירה של רשימת המשתתפים הנוכחים ועדכון תפקידים" className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl tile-3d text-slate-700 text-xs font-bold flex items-center gap-1 whitespace-nowrap">
                 <Users size={13} /> <span>משתתפים היום ({presentPeople.length})</span> {showParticipants ? <ChevronUp size={13} /> : <ChevronDown size={13} />}
               </button>
               {hasDivergedFromRecommended && (
-                <button type="button" onClick={() => onApplyRecommendedInventory(recommendation.recommendedInventory)} className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl btn-3d-primary text-white text-xs font-bold whitespace-nowrap">
+                <button type="button" onClick={() => onApplyRecommendedInventory(recommendation.recommendedInventory)} data-tooltip="איפוס כמויות הכלים להמלצה האוטומטית של המערכת" className="min-h-[38px] flex-1 sm:flex-initial justify-center px-3 rounded-xl btn-3d-primary text-white text-xs font-bold whitespace-nowrap">
                   חשב מחדש לפי ההמלצה
                 </button>
               )}
@@ -171,8 +171,8 @@ export const InventorySelector: React.FC<InventorySelectorProps> = ({
       </div>
 
       <div className="pt-4 flex justify-between gap-4">
-        <button onClick={onBack} className="min-h-[48px] px-4 text-slate-500 font-bold hover:text-slate-800 transition-colors">ביטול</button>
-        <button onClick={handleStartClick} disabled={boatDefinitions.length === 0} className="flex-1 min-h-[50px] btn-3d-primary disabled:opacity-50 text-white px-8 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2">
+        <button onClick={onBack} data-tooltip="חזרה לשלב סימון הנוכחות" className="min-h-[48px] px-4 text-slate-500 font-bold hover:text-slate-800 transition-colors">ביטול</button>
+        <button onClick={handleStartClick} disabled={boatDefinitions.length === 0} data-tooltip="יצירת לוח שיבוצים אוטומטי לפי המשתתפים והכלים" className="flex-1 min-h-[50px] btn-3d-primary disabled:opacity-50 text-white px-8 rounded-2xl font-extrabold text-lg flex items-center justify-center gap-2">
           צור שיבוצים <ArrowLeft size={20} />
         </button>
       </div>

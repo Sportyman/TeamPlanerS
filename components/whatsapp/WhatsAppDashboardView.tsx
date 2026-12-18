@@ -56,12 +56,12 @@ export const WhatsAppDashboardView: React.FC = () => {
     <div className="max-w-6xl mx-auto space-y-4 sm:space-y-6 pb-20">
       <header className="space-y-3 border-b border-slate-200 pb-4">
         <div className="flex items-center justify-between gap-2">
-          <button type="button" onClick={() => navigate(isClubAdmin ? '/app/manage' : '/app')} className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 min-h-[44px] pl-2">
+          <button type="button" onClick={() => navigate(isClubAdmin ? '/app/manage' : '/app')} data-tooltip={isClubAdmin ? 'חזרה לתפריט ניהול החוג' : 'חזרה למסך האימון'} className="flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 min-h-[44px] pl-2">
             <ArrowRight size={16} />
             <span>{isClubAdmin ? 'חזרה לניהול החוג' : 'חזרה לאימון'}</span>
           </button>
 
-          <button type="button" onClick={handleRefresh} className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap min-h-[44px]">
+          <button type="button" onClick={handleRefresh} data-tooltip="רענון נתוני הסקרים, המצביעים והסנכרון מול השרת" className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap min-h-[44px]">
             <RefreshCw size={15} />
             <span>רענן סנכרון</span>
           </button>
@@ -112,7 +112,7 @@ export const WhatsAppDashboardView: React.FC = () => {
               {linkedGroupNames.length > 0 ? linkedGroupNames.join(' · ') : 'טרם שויכה קבוצת וואטסאפ'}
             </span>
           </div>
-          <Link to="/app/whatsapp/pairing" className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5 shrink-0 min-h-[40px]">
+          <Link to="/app/whatsapp/pairing" data-tooltip="חיבור או שינוי שיוך קבוצת הוואטסאפ של החוג" className="px-3.5 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-slate-800 flex items-center justify-center gap-1.5 shrink-0 min-h-[40px]">
             <Link2 size={14} /><span>{linkedGroupItems.length === 0 ? 'שייך קבוצה לחוג' : 'ניהול שיוך קבוצה'}</span>
           </Link>
         </div>
@@ -144,9 +144,9 @@ export const WhatsAppDashboardView: React.FC = () => {
       {!isLoading && <RoleStreakSuggestionsBanner suggestions={roleSuggestions} onAccept={acceptRoleSuggestion} onDismiss={dismissRoleSuggestion} />}
 
       <nav aria-label="לשוניות וואטסאפ" className="grid grid-cols-3 sm:inline-grid sm:grid-cols-3 gap-1 p-1 bg-slate-100 rounded-xl w-full sm:w-auto">
-        <button type="button" onClick={() => setActiveTab('SUMMARY')} className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap min-h-[44px] ${activeTab === 'SUMMARY' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>סקר ומצביעים</button>
-        <button type="button" onClick={() => setActiveTab('MAPPING')} className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap min-h-[44px] tabular-nums ${activeTab === 'MAPPING' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>שיוך ({mappings.length})</button>
-        <button type="button" onClick={() => setActiveTab('SETTINGS')} className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap min-h-[44px] ${activeTab === 'SETTINGS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>הגדרות</button>
+        <button type="button" onClick={() => setActiveTab('SUMMARY')} data-tooltip="צפייה בתוצאות הסקר הפעיל וקישור מצביעים" className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap min-h-[44px] ${activeTab === 'SUMMARY' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>סקר ומצביעים</button>
+        <button type="button" onClick={() => setActiveTab('MAPPING')} data-tooltip="ניהול ההתאמות בין חברי וואטסאפ למשתתפי החוג" className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap min-h-[44px] tabular-nums ${activeTab === 'MAPPING' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>שיוך ({mappings.length})</button>
+        <button type="button" onClick={() => setActiveTab('SETTINGS')} data-tooltip="הגדרת מילות מפתח לזיהוי אוטומטי של כוונת המצביעים" className={`px-2 sm:px-4 py-2 text-xs font-bold rounded-lg whitespace-nowrap min-h-[44px] ${activeTab === 'SETTINGS' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}`}>הגדרות</button>
       </nav>
 
       {isLoading ? (

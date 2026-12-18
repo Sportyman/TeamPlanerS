@@ -52,6 +52,7 @@ export const AttendanceSortDropdown: React.FC<AttendanceSortDropdownProps> = ({
     <div ref={containerRef} className="relative">
       <button
         type="button"
+        data-tooltip="שינוי סדר המיון של רשימת המשתתפים"
         aria-label="בחר אופן מיון"
         aria-haspopup="listbox"
         aria-expanded={isOpen}

@@ -39,6 +39,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
+                data-tooltip="פתיחת התפריט הראשי וגישה מהירה לחוגים"
                 aria-label="תפריט ראשי"
                 className="min-h-[44px] min-w-[44px] -mr-1 rounded-xl text-slate-700 hover:bg-sky-50 flex items-center justify-center shrink-0 transition-colors"
               >
@@ -56,6 +57,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
               <button
                 type="button"
                 onClick={() => navigate('/super-admin')}
+                data-tooltip="פתיחת לוח ניהול המערכת, החוגים וההרשאות"
                 className="min-h-[44px] px-3 rounded-xl tile-3d text-xs font-bold text-slate-700 flex items-center gap-1.5 whitespace-nowrap"
               >
                 <Shield size={16} className="text-brand-600" />
@@ -67,6 +69,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onLockSplash }) => {
               <button
                 type="button"
                 onClick={() => setMenuOpen(true)}
+                data-tooltip="פתיחת תפריט המשתמש והחוגים"
                 className="min-h-[44px] px-2 rounded-xl flex items-center gap-2 hover:bg-sky-50/70 transition-colors"
                 aria-label="פרטי חשבון"
               >

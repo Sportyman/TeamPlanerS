@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, Info, MapPin, RefreshCw, TrendingDown, TrendingUp, Waves,
+  AlertTriangle, CheckCircle2, ChevronDown, ChevronUp, CloudRain, Info, MapPin, RefreshCw, TrendingDown, TrendingUp, Waves,
 } from 'lucide-react';
 import { Club } from '../../types';
 import { ClubWeatherConfig } from '../../types/weather';
@@ -133,6 +133,12 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
                 })}
               </div>
             )}
+            {!summary.isForecastLimitedRange && summary.rainContext && (
+              <div className={`flex items-start gap-1.5 text-xs pt-0.5 ${summary.rainContext.hasRain ? 'text-sky-900 font-semibold' : 'text-slate-600 font-medium'}`}>
+                <CloudRain size={14} className={`shrink-0 mt-0.5 ${summary.rainContext.hasRain ? 'text-sky-700' : 'text-slate-400'}`} />
+                <span>{summary.rainContext.detailText}</span>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-600 font-semibold pt-0.5 tabular-nums">
               <span>{summary.displayDate} · {summary.endTime ? `${summary.startTime}–${summary.endTime}` : summary.startTime}</span>
               <span>· {summary.locationName}</span>
@@ -169,28 +175,15 @@ export const SeaForecastBanner: React.FC<SeaForecastBannerProps> = ({
       {!summary.isForecastLimitedRange && !minimized && (
         <>
           <SeaForecastMetricsGrid
-            summary={summary}
-            effectiveConfig={effectiveConfig}
-            windVal={windVal}
-            gustVal={gustVal}
-            unitLabel={unitLabel}
-            compact={compact}
-            waveTrend={waveTrend}
-            windTrend={windTrend}
-            withinAllowedLimit={withinAllowedLimit}
-            flatSeaMaxWaveCm={activityProfile.flatSeaMaxWaveCm}
+            summary={summary} effectiveConfig={effectiveConfig} windVal={windVal} gustVal={gustVal}
+            unitLabel={unitLabel} compact={compact} waveTrend={waveTrend} windTrend={windTrend}
+            withinAllowedLimit={withinAllowedLimit} flatSeaMaxWaveCm={activityProfile.flatSeaMaxWaveCm}
           />
           <SeaHourlyStrip
-            hourlyWindow={summary.hourlyWindow}
-            startTime={summary.startTime}
-            endTime={summary.endTime}
-            windUnit={effectiveConfig.windUnit}
-            unitLabel={unitLabel}
-            maxWaveCm={effectiveConfig.maxWaveCm}
-            maxWindSpeed={effectiveConfig.maxWindSpeed}
-            evaluationStatus={summary.evaluation.status}
-            trends={trends}
-            profile={activityProfile}
+            hourlyWindow={summary.hourlyWindow} startTime={summary.startTime} endTime={summary.endTime}
+            windUnit={effectiveConfig.windUnit} unitLabel={unitLabel} maxWaveCm={effectiveConfig.maxWaveCm}
+            maxWindSpeed={effectiveConfig.maxWindSpeed} evaluationStatus={summary.evaluation.status}
+            trends={trends} profile={activityProfile}
           />
         </>
       )}

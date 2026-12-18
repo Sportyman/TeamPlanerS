@@ -5,6 +5,7 @@ import { pickPeakSeverityWeatherCode } from './weatherConditionFormat';
 import { computeNextClubSession, formatDisplayDateHe } from '../scheduleService';
 import { analyzeSeaConditionsTrends } from './seaTrendAnalyzer';
 import { ActivityWeatherProfile, resolveActivityWeatherProfile } from './activityWeatherProfiles';
+import { evaluateSessionRainContext } from './rainSummaryFormatter';
 
 export interface ResolvedForecastTarget {
   targetDate: string;
@@ -182,7 +183,7 @@ export const evaluateSessionWeather = (params: {
   const windowWeatherCode = pickPeakSeverityWeatherCode(windowPoints.map((p) => p.weatherCode)) ?? repPoint.weatherCode ?? null;
   const windowIsDay = windowPoints.some((p) => p.isDay === true) ? true : (repPoint.isDay ?? null);
   const windowDayPhase = windowPoints.some((p) => p.dayPhase === 'DAY') ? 'DAY' : (repPoint.dayPhase ?? null);
-
+  const rainContext = evaluateSessionRainContext(windowPoints);
   return {
     targetDate: target.targetDate, displayDate: target.displayDate, startTime: target.startTime, endTime: target.endTime,
     locationName: target.locationName, lat: target.lat || 0, lng: target.lng || 0,
@@ -191,10 +192,8 @@ export const evaluateSessionWeather = (params: {
     peakWindKmh, peakGustsKmh, windDirectionDeg: repPoint.windDirectionDeg,
     avgTempC, maxPrecipProbPct, maxPrecipMm, weatherCode: windowWeatherCode, isDay: windowIsDay, dayPhase: windowDayPhase,
     weatherLabel: getWmoWeatherLabelHe(windowWeatherCode, windowIsDay, windowDayPhase),
-    hourlyWindow: dayPoints.filter((p) => {
-      const h = Number(p.isoHour.slice(11, 13));
-      return h >= Math.max(5, startH - 1) && h <= Math.min(22, endH + 2);
-    }),
+    rainContext,
+    hourlyWindow: dayPoints.filter((p) => { const h = Number(p.isoHour.slice(11, 13)); return h >= Math.max(5, startH - 1) && h <= Math.min(22, endH + 2); }),
     evaluation, fetchedAtIso,
   };
 };

@@ -14,10 +14,10 @@ export const StepIndicator: React.FC<StepIndicatorProps> = ({
   isStep2Disabled,
   isStep3Disabled,
 }) => {
-  const steps: Array<{ id: 1 | 2 | 3; label: string; icon: React.ReactNode; disabled: boolean }> = [
-    { id: 1, label: 'נוכחות וסקר', icon: <Users size={16} />, disabled: false },
-    { id: 2, label: 'ציוד', icon: <Ship size={16} />, disabled: isStep2Disabled },
-    { id: 3, label: 'לוח שיבוץ', icon: <LayoutGrid size={16} />, disabled: isStep3Disabled },
+  const steps: Array<{ id: 1 | 2 | 3; label: string; icon: React.ReactNode; disabled: boolean; tooltip: string }> = [
+    { id: 1, label: 'נוכחות וסקר', icon: <Users size={16} />, disabled: false, tooltip: 'שלב 1: סימון משתתפים נוכחים וסנכרון מסקר הוואטסאפ' },
+    { id: 2, label: 'ציוד', icon: <Ship size={16} />, disabled: isStep2Disabled, tooltip: isStep2Disabled ? 'סמן תחילה לפחות משתתף אחד נוכח כדי לבחור ציוד' : 'שלב 2: בחירת כמות כלי השיט והציוד הזמין לאימון' },
+    { id: 3, label: 'לוח שיבוץ', icon: <LayoutGrid size={16} />, disabled: isStep3Disabled, tooltip: isStep3Disabled ? 'בצע תחילה שיבוץ בשלב הציוד כדי לצפות בלוח' : 'שלב 3: צפייה, גרירה, שיתוף והדפסה של השיבוצים' },
   ];
 
   return (
@@ -35,6 +35,7 @@ export const StepIndicator: React.FC<StepIndicatorProps> = ({
             role="tab"
             aria-selected={active}
             disabled={s.disabled}
+            data-tooltip={s.tooltip}
             onClick={() => onStepClick(s.id)}
             className={`min-h-[44px] px-2 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-1.5 transition-all whitespace-nowrap ${
               active

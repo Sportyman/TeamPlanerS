@@ -114,7 +114,7 @@ export const Dashboard: React.FC = () => {
     <div className="max-w-3xl mx-auto py-4 sm:py-6 space-y-6">
       <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 text-center tracking-tight">ניהול {currentClubLabel}</h1>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <button onClick={() => navigate('/app')} className="sm:col-span-2 btn-3d-primary text-white p-6 rounded-3xl flex items-center justify-center gap-5">
+        <button onClick={() => navigate('/app')} data-tooltip="מעבר למסך האימון: נוכחות, ציוד ולוח שיבוצים" className="sm:col-span-2 btn-3d-primary text-white p-6 rounded-3xl flex items-center justify-center gap-5">
           <Calendar size={32} />
           <div className="text-right">
             <h3 className="font-extrabold text-xl">מעבר לפעילות</h3>
@@ -122,20 +122,20 @@ export const Dashboard: React.FC = () => {
           </div>
         </button>
 
-        <button onClick={() => navigate('/app/manage?view=PEOPLE')} className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
+        <button onClick={() => navigate('/app/manage?view=PEOPLE')} data-tooltip="צפייה, עריכה והוספה של חניכים, מתנדבים ומדריכים בחוג" className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
           <Users size={28} className="text-brand-700" /><h3 className="font-bold text-slate-900">ניהול משתתפים</h3>
         </button>
-        <button onClick={() => navigate('/app/manage?view=INVITES')} className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
+        <button onClick={() => navigate('/app/manage?view=INVITES')} data-tooltip="יצירת קישורי הזמנה וניהול צירוף חברים לחוג" className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
           <Sparkles size={28} className="text-brand-600" /><h3 className="font-bold text-slate-900">לינקים וצירוף</h3>
         </button>
-        <button onClick={() => navigate('/app/manage?view=MEMBERSHIPS')} className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
+        <button onClick={() => navigate('/app/manage?view=MEMBERSHIPS')} data-tooltip="בדיקה ואישור בקשות הצטרפות ממתינות לחוג" className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
           <Clock size={28} className="text-emerald-600" /><h3 className="font-bold text-slate-900">בקשות הצטרפות</h3>
         </button>
-        <button onClick={() => navigate('/app/manage?view=INVENTORY')} className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
+        <button onClick={() => navigate('/app/manage?view=INVENTORY')} data-tooltip="הגדרת סוגי כלי השיט, הקיבולת ומאפייני הציוד בחוג" className="tile-3d p-6 rounded-3xl flex flex-col items-center gap-3">
           <Ship size={28} className="text-orange-600" /><h3 className="font-bold text-slate-900">ניהול ציוד</h3>
         </button>
 
-        <button onClick={() => navigate('/app/manage?view=SCHEDULE')} className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
+        <button onClick={() => navigate('/app/manage?view=SCHEDULE')} data-tooltip="הגדרת יום, שעה ומיקום קבוע לפעילות החוג" className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
           <CalendarClock size={26} className="text-brand-600 shrink-0" />
           <div className="min-w-0">
             <h3 className="font-bold text-slate-900">לו״ז ומיקום קבוע</h3>
@@ -143,7 +143,7 @@ export const Dashboard: React.FC = () => {
           </div>
         </button>
 
-        <button onClick={() => navigate('/app/manage?view=WEATHER')} className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
+        <button onClick={() => navigate('/app/manage?view=WEATHER')} data-tooltip="קביעת ספי רוח וגלים והתרעות תחזית ים לפעילות" className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
           <Waves size={26} className="text-sky-600 shrink-0" />
           <div className="min-w-0">
             <h3 className="font-bold text-slate-900">ניטור ים, רוח וגלים</h3>
@@ -153,7 +153,7 @@ export const Dashboard: React.FC = () => {
           </div>
         </button>
 
-        <button onClick={() => navigate('/app/whatsapp/pairing')} className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
+        <button onClick={() => navigate('/app/whatsapp/pairing')} data-tooltip="חיבור או ניתוק קבוצת הוואטסאפ של החוג לזיהוי סקרים" className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
           <Link2 size={26} className="text-brand-600 shrink-0" />
           <div className="min-w-0">
             <h3 className="font-bold text-slate-900">שיוך חוג לקבוצת וואטסאפ</h3>
@@ -161,7 +161,7 @@ export const Dashboard: React.FC = () => {
           </div>
         </button>
 
-        <button onClick={() => navigate('/app/manage?view=WHATSAPP')} className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
+        <button onClick={() => navigate('/app/manage?view=WHATSAPP')} data-tooltip="ניהול סקרים, שיוך מצביעים מהוואטסאפ והגדרות מילות מפתח" className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center gap-4 text-right">
           <MessageSquare size={26} className="text-emerald-600 shrink-0" />
           <div className="min-w-0">
             <h3 className="font-bold text-slate-900">ניהול וואטסאפ ומיפוי</h3>
@@ -169,7 +169,7 @@ export const Dashboard: React.FC = () => {
           </div>
         </button>
 
-        <button type="button" onClick={handleToggleAttendanceCount} aria-pressed={showAttendanceCount} className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center justify-between gap-4 text-right">
+        <button type="button" onClick={handleToggleAttendanceCount} data-tooltip="הפעלה או הסתרה של מספר האימונים ליד שם כל משתתף" aria-pressed={showAttendanceCount} className="sm:col-span-2 tile-3d p-5 rounded-3xl flex items-center justify-between gap-4 text-right">
           <div className="flex items-center gap-4 min-w-0">
             <Eye size={24} className="text-slate-600 shrink-0" />
             <div className="min-w-0">

@@ -107,9 +107,34 @@ export const NON_DELEGABLE_PERMISSIONS: ReadonlySet<PermissionKey> = new Set<Per
   'manage_org_clubs',
 ]);
 
-export const DEFAULT_PUBLIC_WEATHER_STATION = {
-  id: 'tel-aviv-marina',
-  name: 'מרינה תל אביב',
-  lat: 32.0875,
-  lng: 34.7659,
-} as const;
+export type PublicWeatherStationId = 'tel-aviv-marina' | 'herzliya-beaches';
+
+export interface PublicWeatherStation {
+  id: PublicWeatherStationId;
+  name: string;
+  lat: number;
+  lng: number;
+}
+
+export const PUBLIC_WEATHER_STATIONS: Record<PublicWeatherStationId, PublicWeatherStation> = {
+  'tel-aviv-marina': {
+    id: 'tel-aviv-marina',
+    name: 'מרינה תל אביב',
+    lat: 32.0875,
+    lng: 34.7659,
+  },
+  'herzliya-beaches': {
+    id: 'herzliya-beaches',
+    name: 'חופי הרצליה',
+    lat: 32.1742,
+    lng: 34.7966,
+  },
+};
+
+export const PUBLIC_WEATHER_STATION_LIST: PublicWeatherStation[] = [
+  PUBLIC_WEATHER_STATIONS['tel-aviv-marina'],
+  PUBLIC_WEATHER_STATIONS['herzliya-beaches'],
+];
+
+export const DEFAULT_PUBLIC_WEATHER_STATION = PUBLIC_WEATHER_STATIONS['tel-aviv-marina'];
+

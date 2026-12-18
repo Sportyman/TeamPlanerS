@@ -85,6 +85,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
           <button
             type="button"
             onClick={onRetry}
+            data-tooltip="בדיקה וטעינה מחדש של סקרים מקבוצת הוואטסאפ"
             className={`${compactBtnBase} border border-brand-200 bg-brand-50 text-brand-800 hover:bg-brand-100`}
           >
             <RefreshCw size={12} className="shrink-0" />
@@ -93,6 +94,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
           <button
             type="button"
             onClick={onOpenRoster}
+            data-tooltip="ייבוא והתאמה של חברי קבוצת הוואטסאפ לרשימת החוג"
             title={`ייבוא מוואטסאפ (${mappings.length})`}
             aria-label={`ייבוא מוואטסאפ (${mappings.length})`}
             className={`${compactBtnBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-100`}
@@ -104,6 +106,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
             <button
               type="button"
               onClick={onOpenManage}
+              data-tooltip="צפייה בסקרים שהתקבלו מקבוצות וואטסאפ שעדיין לא משויכות לחוג"
               className={`${compactBtnBase} border border-amber-200 bg-amber-50 text-amber-900 hover:bg-amber-100`}
             >
               <MessageSquare size={12} className="shrink-0" />
@@ -114,6 +117,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
             <button
               type="button"
               onClick={onOpenManage}
+              data-tooltip="צפייה, שחזור או מחיקה של סקרים קודמים ומוסתרים"
               className={`${compactBtnBase} border border-slate-200 bg-white text-slate-700 hover:bg-slate-100`}
             >
               <Archive size={12} className="shrink-0" />
@@ -124,6 +128,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
             <button
               type="button"
               onClick={onOpenQuickReview}
+              data-tooltip="הגדרת תפקיד ורמה למשתתפים חדשים שהצטרפו מהוואטסאפ"
               className={`${compactBtnBase} border border-amber-300 bg-amber-50 font-extrabold text-amber-950 hover:bg-amber-100`}
             >
               <ClipboardCheck size={13} className="text-amber-700 shrink-0" />
@@ -132,6 +137,7 @@ export const SessionPollEmptyStates: React.FC<SessionPollEmptyStatesProps> = ({
           )}
           <Link
             to="/app/whatsapp"
+            data-tooltip="פתיחת מסך ניהול הוואטסאפ, סקרים והגדרות קבוצה"
             title="ניהול וואטסאפ"
             aria-label="ניהול וואטסאפ"
             className={`${compactBtnBase} border border-brand-200 bg-white text-brand-700 hover:bg-brand-50`}

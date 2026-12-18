@@ -1,8 +1,10 @@
 import React from 'react';
 import { Compass, RefreshCw, Thermometer, Waves, Wind } from 'lucide-react';
-import { useMarinaWeather } from '../../hooks/useMarinaWeather';
+import { PUBLIC_WEATHER_STATIONS, PublicWeatherStationId } from '../../config/rbacPresets';
+import { StationSwitchDirection, useMarinaWeather } from '../../hooks/useMarinaWeather';
 import { MarinaWeatherSnapshot } from '../../services/weather/marinaWeatherService';
 import { WeatherConditionIcon } from './WeatherConditionIcon';
+import { WeatherStationSwitcher } from './WeatherStationSwitcher';
 import {
   getTempMetricTheme,
   getWaveMetricTheme,
@@ -14,6 +16,10 @@ interface MarinaWeatherState {
   isLoading: boolean;
   error: string | null;
   refresh: () => void;
+  stationId?: PublicWeatherStationId;
+  switchDirection?: StationSwitchDirection;
+  setStationId?: (id: PublicWeatherStationId) => void;
+  cycleStation?: () => void;
 }
 
 interface MarinaWeatherCardProps {
@@ -28,15 +34,22 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
   weatherState,
 }) => {
   const internalState = useMarinaWeather(!weatherState);
-  const { weather, isLoading, error, refresh } = weatherState || internalState;
+  const {
+    weather,
+    isLoading,
+    error,
+    refresh,
+    stationId = 'tel-aviv-marina',
+    switchDirection = null,
+    setStationId,
+    cycleStation,
+  } = weatherState || internalState;
   const isSplash = variant === 'splash';
+  const activeStationName = PUBLIC_WEATHER_STATIONS[stationId]?.name || weather?.stationName || 'מרינה תל אביב';
 
   if (isLoading && !weather) {
     return (
-      <div
-        className={`w-full space-y-2.5 ${isSplash ? 'max-w-md mx-auto' : ''}`}
-        aria-label="טוען מדדי מרינה תל אביב"
-      >
+      <div className={`w-full space-y-2.5 ${isSplash ? 'max-w-md mx-auto' : ''}`} aria-label={`טוען מדדי ${activeStationName}`}>
         <div className="h-5 w-44 rounded-lg bg-sky-100/80 animate-pulse mx-auto" />
         <div className="grid grid-cols-3 gap-2.5">
           {[0, 1, 2].map((i) => (
@@ -49,12 +62,8 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
 
   if (error && !weather) {
     return (
-      <div
-        className={`w-full rounded-2xl surface-3d px-4 py-3 flex items-center justify-between gap-3 text-xs ${
-          isSplash ? 'max-w-md mx-auto' : ''
-        }`}
-      >
-        <span className="font-bold text-slate-700">מרינה תל אביב · לא ניתן לטעון תחזית כרגע</span>
+      <div className={`w-full rounded-2xl surface-3d px-4 py-3 flex items-center justify-between gap-3 text-xs ${isSplash ? 'max-w-md mx-auto' : ''}`}>
+        <span className="font-bold text-slate-700">{activeStationName} · לא ניתן לטעון תחזית כרגע</span>
         <button
           type="button"
           onClick={refresh}
@@ -74,13 +83,14 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
   const tempTheme = getTempMetricTheme(weather.tempC);
 
   return (
-    <section
-      aria-label="תחזית מרינה תל אביב"
-      className={`w-full space-y-2.5 ${isSplash ? 'max-w-md mx-auto' : ''}`}
-    >
+    <section aria-label={`תחזית ${activeStationName}`} className={`w-full space-y-2.5 ${isSplash ? 'max-w-md mx-auto' : ''}`}>
       <div className="flex items-start justify-between gap-2 px-1">
         <div className="min-w-0 flex-1 text-right">
-          <h2 className="text-sm font-extrabold text-slate-900 truncate">{weather.stationName}</h2>
+          {setStationId && cycleStation ? (
+            <WeatherStationSwitcher stationId={stationId} switchDirection={switchDirection} onCycle={cycleStation} onSelectStation={setStationId} />
+          ) : (
+            <h2 className="text-sm font-extrabold text-slate-900 truncate">{activeStationName}</h2>
+          )}
           <div className="flex items-center justify-between gap-2 text-xs font-semibold text-slate-500 tabular-nums">
             <span className="truncate">
               {weather.weatherLabel} · עדכון {weather.observedHour}
@@ -104,12 +114,8 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
 
       <div className="grid grid-cols-3 gap-2.5 sm:gap-3 text-center tabular-nums">
         {/* Wind 3D Block */}
-        <div
-          className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${windTheme.cardClass}`}
-        >
-          <div
-            className={`w-8 h-8 rounded-xl bg-gradient-to-b ${windTheme.iconBgClass} text-white ${windTheme.iconShadowClass} flex items-center justify-center mb-1.5`}
-          >
+        <div className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${windTheme.cardClass}`}>
+          <div className={`w-8 h-8 rounded-xl bg-gradient-to-b ${windTheme.iconBgClass} text-white ${windTheme.iconShadowClass} flex items-center justify-center mb-1.5`}>
             <Wind size={16} />
           </div>
           <div className="text-[11px] font-bold text-slate-500">רוח</div>
@@ -123,20 +129,14 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
               <span>{weather.windDirectionHe}</span>
             </div>
             {weather.gustKnots !== null && (
-              <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">
-                משבים {weather.gustKnots} ק׳
-              </span>
+              <span className="text-[10px] font-medium text-slate-500 whitespace-nowrap">משבים {weather.gustKnots} ק׳</span>
             )}
           </div>
         </div>
 
         {/* Waves 3D Block */}
-        <div
-          className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${waveTheme.cardClass}`}
-        >
-          <div
-            className={`w-8 h-8 rounded-xl bg-gradient-to-b ${waveTheme.iconBgClass} text-white ${waveTheme.iconShadowClass} flex items-center justify-center mb-1.5`}
-          >
+        <div className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${waveTheme.cardClass}`}>
+          <div className={`w-8 h-8 rounded-xl bg-gradient-to-b ${waveTheme.iconBgClass} text-white ${waveTheme.iconShadowClass} flex items-center justify-center mb-1.5`}>
             <Waves size={16} />
           </div>
           <div className="text-[11px] font-bold text-slate-500">גלים</div>
@@ -146,9 +146,7 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
           </div>
           <div className="mt-1 flex flex-col items-center max-w-full leading-tight">
             {weather.isFlatSea === true && (
-              <span className="text-[11px] font-extrabold leading-tight text-emerald-700">
-                ים פלטה
-              </span>
+              <span className="text-[11px] font-extrabold leading-tight text-emerald-700">ים פלטה</span>
             )}
             <span className="text-[10px] font-medium text-slate-500">
               {weather.wavePeriodSec !== null ? `מחזור ${weather.wavePeriodSec} שנ׳` : 'מצב ים'}
@@ -157,12 +155,8 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
         </div>
 
         {/* Temperature 3D Block */}
-        <div
-          className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${tempTheme.cardClass}`}
-        >
-          <div
-            className={`w-8 h-8 rounded-xl bg-gradient-to-b ${tempTheme.iconBgClass} text-white ${tempTheme.iconShadowClass} flex items-center justify-center mb-1.5`}
-          >
+        <div className={`rounded-2xl px-2 py-3 border border-b-[4px] flex flex-col items-center justify-between ${tempTheme.cardClass}`}>
+          <div className={`w-8 h-8 rounded-xl bg-gradient-to-b ${tempTheme.iconBgClass} text-white ${tempTheme.iconShadowClass} flex items-center justify-center mb-1.5`}>
             <Thermometer size={16} />
           </div>
           <div className="text-[11px] font-bold text-slate-500">טמפרטורה</div>
@@ -171,12 +165,7 @@ export const MarinaWeatherCard: React.FC<MarinaWeatherCardProps> = ({
           </div>
           <div className="mt-1 flex flex-col items-center max-w-full leading-tight">
             <div className="text-[11px] font-bold text-slate-700 flex items-center justify-center gap-1 max-w-full">
-              <WeatherConditionIcon
-                code={weather.weatherCode}
-                isDay={weather.isDay}
-                dayPhase={weather.dayPhase}
-                size={13}
-              />
+              <WeatherConditionIcon code={weather.weatherCode} isDay={weather.isDay} dayPhase={weather.dayPhase} size={13} />
               <span>{weather.weatherLabel}</span>
             </div>
             {(weather.isRainingNow || (weather.precipProbPct !== null && weather.precipProbPct >= 15)) && (

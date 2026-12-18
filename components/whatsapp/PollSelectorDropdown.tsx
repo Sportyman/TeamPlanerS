@@ -72,6 +72,7 @@ export const PollSelectorDropdown: React.FC<PollSelectorDropdownProps> = ({
       <div className="flex items-stretch gap-1.5 sm:gap-2 w-full min-w-0">
         <button
           type="button"
+          data-tooltip="פתיחת רשימת הסקרים והחלפה לסקר אחר"
           aria-haspopup="listbox"
           aria-expanded={isOpen}
           onClick={() => { setShowColors(false); setConfirmPollId(null); setIsOpen((v) => !v); }}

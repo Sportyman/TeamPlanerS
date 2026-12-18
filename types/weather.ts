@@ -59,6 +59,28 @@ export interface SeaAlertEvaluation {
   fallbackLocationName?: string;
 }
 
+export type RainSeverityLevel =
+  | 'NONE'
+  | 'TRACE'
+  | 'DROPS'
+  | 'LIGHT'
+  | 'MODERATE'
+  | 'SHOWERS'
+  | 'HEAVY'
+  | 'STORM';
+
+export interface SessionRainContext {
+  hasRain: boolean;
+  severity: RainSeverityLevel;
+  typeLabel: string;
+  shortLabel: string;
+  detailText: string;
+  metricsSubLabel: string;
+  maxProbPct: number | null;
+  maxMm: number | null;
+  rainHoursLabel?: string;
+}
+
 export interface SessionWeatherSummary {
   targetDate: string;
   displayDate: string;
@@ -82,6 +104,7 @@ export interface SessionWeatherSummary {
   isDay?: boolean | null;
   dayPhase?: DayPhase | null;
   weatherLabel: string;
+  rainContext?: SessionRainContext;
   hourlyWindow: HourlyMarinePoint[];
   evaluation: SeaAlertEvaluation;
   fetchedAtIso: string;

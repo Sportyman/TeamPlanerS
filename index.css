@@ -69,14 +69,42 @@ html, body {
   50% { transform: translateX(-8px); opacity: 0.9; }
 }
 
+@keyframes wheelInFromBottom {
+  0% { opacity: 0.15; transform: translateY(105%) rotateX(-55deg) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0%) rotateX(0deg) scale(1); }
+}
+
+@keyframes wheelOutToTop {
+  0% { opacity: 1; transform: translateY(0%) rotateX(0deg) scale(1); }
+  100% { opacity: 0; transform: translateY(-105%) rotateX(55deg) scale(0.96); }
+}
+
+@keyframes wheelInFromTop {
+  0% { opacity: 0.15; transform: translateY(-105%) rotateX(55deg) scale(0.96); }
+  100% { opacity: 1; transform: translateY(0%) rotateX(0deg) scale(1); }
+}
+
+@keyframes wheelOutToBottom {
+  0% { opacity: 1; transform: translateY(0%) rotateX(0deg) scale(1); }
+  100% { opacity: 0; transform: translateY(105%) rotateX(-55deg) scale(0.96); }
+}
+
 .animate-sail { animation: gentleSail 5.5s ease-in-out infinite; }
 .animate-ripple { animation: rippleExpand 4.5s ease-in-out infinite; transform-origin: 185px 515px; }
 .animate-wind { animation: windDrift 6s ease-in-out infinite; }
+.animate-wheel-in-up { animation: wheelInFromBottom 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-wheel-out-up { animation: wheelOutToTop 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-wheel-in-down { animation: wheelInFromTop 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-wheel-out-down { animation: wheelOutToBottom 440ms cubic-bezier(0.22, 1, 0.36, 1) both; }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-sail,
   .animate-ripple,
-  .animate-wind {
+  .animate-wind,
+  .animate-wheel-in-up,
+  .animate-wheel-out-up,
+  .animate-wheel-in-down,
+  .animate-wheel-out-down {
     animation: none !important;
   }
 }

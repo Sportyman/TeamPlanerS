@@ -86,10 +86,10 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
             </div>
 
             <div className="inline-flex items-center p-1 rounded-2xl surface-3d gap-1" role="group" aria-label="אופן תצוגת חוגים">
-              <button type="button" onClick={() => handleSetViewMode('ICONS')} aria-pressed={viewMode === 'ICONS'} className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${viewMode === 'ICONS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+              <button type="button" onClick={() => handleSetViewMode('ICONS')} data-tooltip="הצגת החוגים ככרטיסי סמלים מהירים" aria-pressed={viewMode === 'ICONS'} className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${viewMode === 'ICONS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
                 <LayoutGrid size={14} /><span>סמלים</span>
               </button>
-              <button type="button" onClick={() => handleSetViewMode('CARDS')} aria-pressed={viewMode === 'CARDS'} className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${viewMode === 'CARDS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
+              <button type="button" onClick={() => handleSetViewMode('CARDS')} data-tooltip="הצגת כרטיסים מפורטים כולל מועד, מיקום וגישה לניהול" aria-pressed={viewMode === 'CARDS'} className={`min-h-[38px] px-3 rounded-xl text-xs font-bold flex items-center gap-1.5 transition-colors whitespace-nowrap ${viewMode === 'CARDS' ? 'bg-brand-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>
                 <List size={14} /><span>מפורט</span>
               </button>
             </div>
@@ -136,6 +136,7 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
                           <button
                             type="button"
                             onClick={() => onOpenManage(entry.club.id)}
+                            data-tooltip={`פתיחת מסך ניהול ${entry.club.label} (משתתפים, ציוד ולו״ז)`}
                             aria-label={`ניהול ${entry.club.label}`}
                             className="min-h-[44px] min-w-[44px] rounded-xl tile-3d text-slate-600 hover:text-brand-700 flex items-center justify-center shrink-0"
                           >
@@ -155,7 +156,7 @@ export const ScopedClubsSection: React.FC<ScopedClubsSectionProps> = ({
                       )}
                     </div>
 
-                    <button type="button" onClick={() => onSelectClub(entry.club.id)} className={`w-full min-h-[48px] px-4 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2 whitespace-nowrap transition-all ${visual.ctaGradient}`}>
+                    <button type="button" onClick={() => onSelectClub(entry.club.id)} data-tooltip={`כניסה לניהול האימון של ${entry.club.label}`} className={`w-full min-h-[48px] px-4 rounded-2xl text-white font-bold text-sm flex items-center justify-center gap-2 whitespace-nowrap transition-all ${visual.ctaGradient}`}>
                       <span>פתח פעילות</span><ArrowLeft size={17} />
                     </button>
                   </article>

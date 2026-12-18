@@ -1,4 +1,8 @@
-import { DEFAULT_PUBLIC_WEATHER_STATION } from '../../config/rbacPresets';
+import {
+  DEFAULT_PUBLIC_WEATHER_STATION,
+  PUBLIC_WEATHER_STATIONS,
+  PublicWeatherStationId,
+} from '../../config/rbacPresets';
 import { DayPhase, HourlyMarinePoint } from '../../types/weather';
 import { fetchOpenMeteoMarineForecast, getIsraelClockNow, resolveDayPhase } from './openMeteoService';
 import { getCompassDirectionHe, getWmoWeatherLabelHe, kmhToKnots } from './weatherDefaults';
@@ -6,6 +10,7 @@ import { getCompassDirectionHe, getWmoWeatherLabelHe, kmhToKnots } from './weath
 export const FLAT_SEA_MAX_WAVE_CM = 20;
 
 export interface MarinaWeatherSnapshot {
+  stationId: PublicWeatherStationId;
   stationName: string;
   observedHour: string;
   observedModelSlot: string;
@@ -68,10 +73,11 @@ const pickCurrentPoint = (hourly: HourlyMarinePoint[]): HourlyMarinePoint | null
   return hourly[0];
 };
 
-export const fetchTelAvivMarinaWeather = async (
+export const fetchPublicWeatherSnapshot = async (
+  stationId: PublicWeatherStationId = 'tel-aviv-marina',
   forceRefresh = false
 ): Promise<MarinaWeatherSnapshot> => {
-  const { name, lat, lng } = DEFAULT_PUBLIC_WEATHER_STATION;
+  const { id, name, lat, lng } = PUBLIC_WEATHER_STATIONS[stationId] || DEFAULT_PUBLIC_WEATHER_STATION;
   const forecast = await fetchOpenMeteoMarineForecast(lat, lng, forceRefresh);
   const pt = forecast.currentNowcast ?? pickCurrentPoint(forecast.hourly);
   const { isoDate, minutesOfDay } = getIsraelClockNow();
@@ -87,6 +93,7 @@ export const fetchTelAvivMarinaWeather = async (
   const isRainingNow = Boolean(pt?.isRainingNow || (pt?.weatherCode ?? 0) >= 51);
 
   return {
+    stationId: id,
     stationName: name,
     observedHour: liveClock !== '--:--' ? liveClock : (pt?.hourLabel || '--:--'),
     observedModelSlot: pt?.isoHour ? pt.isoHour.slice(11, 16) : liveClock,
@@ -110,3 +117,7 @@ export const fetchTelAvivMarinaWeather = async (
     fetchedAtIso: forecast.fetchedAtIso,
   };
 };
+
+export const fetchTelAvivMarinaWeather = (forceRefresh = false): Promise<MarinaWeatherSnapshot> =>
+  fetchPublicWeatherSnapshot('tel-aviv-marina', forceRefresh);
+

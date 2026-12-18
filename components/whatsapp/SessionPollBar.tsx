@@ -129,6 +129,7 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
               <button
                 type="button"
                 onClick={onOpenQuickReview}
+                data-tooltip="פתיחת חלון להגדרה מהירה של תפקיד ורמה למשתתפים חדשים"
                 className="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-950 text-[11px] sm:text-xs font-extrabold flex items-center justify-center gap-1.5 min-h-[30px] sm:min-h-[32px] whitespace-nowrap transition-colors"
               >
                 <ClipboardCheck size={13} className="text-amber-700 shrink-0" />
@@ -139,6 +140,7 @@ export const SessionPollBar: React.FC<SessionPollBarProps> = ({
               <button
                 type="button"
                 onClick={openLinkModal}
+                data-tooltip="שיוך מצביעים לא מזוהים מהסקר למשתתפי החוג או הוספה כאורחים"
                 className="px-2.5 py-1 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-[11px] sm:text-xs font-bold flex items-center justify-center gap-1.5 min-h-[30px] sm:min-h-[32px] whitespace-nowrap transition-colors"
               >
                 <UserCheck size={13} className="shrink-0" />

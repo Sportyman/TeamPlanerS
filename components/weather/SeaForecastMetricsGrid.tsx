@@ -72,15 +72,16 @@ export const SeaForecastMetricsGrid: React.FC<SeaForecastMetricsGridProps> = ({
 
       <div className="rounded-2xl px-3 py-2.5 bg-gradient-to-b from-white via-[#FFF9F2] to-[#FCEBDB] border border-orange-200/90 border-b-[4px] border-b-[#E7AE7B] shadow-[0_8px_16px_-10px_rgba(234,88,12,0.22)]">
         <div className="flex items-center justify-between gap-1 text-[11px] font-bold text-slate-500">
-          <span className="flex items-center gap-1.5"><Thermometer size={14} className="text-orange-500" /> טמפרטורה</span>
+          <span className="flex items-center gap-1.5"><Thermometer size={14} className="text-orange-500" /> טמפרטורה וגשם</span>
           <WeatherConditionIcon code={summary.weatherCode ?? null} isDay={summary.isDay} dayPhase={summary.dayPhase} size={14} />
         </div>
         <div className="font-mono text-lg font-extrabold text-slate-900 tabular-nums mt-0.5">{summary.avgTempC !== null ? `${summary.avgTempC}°` : '—'}</div>
-        <div className="text-[11px] font-semibold text-slate-600 leading-tight tabular-nums">
-          {summary.weatherLabel}
-          {summary.maxPrecipProbPct !== null && summary.maxPrecipProbPct >= 15 ? ` · ${summary.maxPrecipProbPct}% גשם` : ''}
-          {summary.maxPrecipMm !== null && summary.maxPrecipMm !== undefined && summary.maxPrecipMm >= 0.1 ? ` (${summary.maxPrecipMm} מ״מ)` : ''}
-        </div>
+        <div className="text-[11px] font-semibold text-slate-600 leading-tight truncate">{summary.weatherLabel}</div>
+        {summary.rainContext && (
+          <div className={`text-[11px] leading-tight tabular-nums mt-0.5 ${summary.rainContext.hasRain ? 'font-bold text-sky-800' : 'font-medium text-slate-500'}`}>
+            {summary.rainContext.metricsSubLabel}
+          </div>
+        )}
       </div>
     </div>
   );
